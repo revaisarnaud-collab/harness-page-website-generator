@@ -1,0 +1,5 @@
+data/*
+!data/outils.json
+__pycache__/
+*.tmp
+preview/
