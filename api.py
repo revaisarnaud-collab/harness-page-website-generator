@@ -28,12 +28,13 @@ PROJECT = "client-prospection"
 BUILDS = EXT.parent.parent / "scrollcraft" / "builds"   # <workspace>/scrollcraft/builds (skill scroll-craft)
 WWW_PROPAL = Path("/var/www/propal")
 THUMBS = DATA / "thumbs"
-HARNESS = ""   # l'adresse réelle vient de `maxxing status`
-CONFIG = DATA / "config.json"                 # réglages de mise en ligne de CET utilisateur (page, étape 6)
+HARNESS = ""   # repli : l'adresse réelle vient de `maxxing status`
+CONFIG = DATA / "config.json"                 # réglages de mise en ligne de CET utilisateur (page, étape 7)
 ENV_CACHE = DATA / "env-cache.json"
 PROPAL_HOURS_DEFAULT = 48
 # Étapes lancées directement sur un modèle précis (famille -> dernier modèle connu du serveur)
-MODELES_ETAPES = {1: "sonnet", 4: "sonnet", 5: "sonnet"}
+# étape 6 (finitions design, skill impeccable) : modèle le plus fort, le goût compte
+MODELES_ETAPES = {1: "sonnet", 4: "sonnet", 5: "sonnet", 6: "opus"}
 
 STEPS = [
     (1, "recuperation", "Récupération"),
@@ -41,8 +42,12 @@ STEPS = [
     (3, "build", "Création du site"),
     (4, "captures", "Captures"),
     (5, "visuels", "Visuels IA"),
-    (6, "mise-en-ligne", "Mise en ligne"),
+    (6, "finitions", "Finitions design"),
+    (7, "mise-en-ligne", "Mise en ligne"),
 ]
+MEL = 7          # étape « Mise en ligne »
+FIN = 6          # étape « Finitions design » (skill impeccable)
+LEGACY_FILES = {"6-mise-en-ligne.json": "7-mise-en-ligne.json"}   # avant l'ajout des finitions (2026-11-30)
 STEP_FILE = {n: f"{n}-{k}.json" for n, k, _ in STEPS}
 IMG_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg", ".avif"}
 VID_EXT = {".mp4", ".webm", ".mov", ".m4v", ".mkv", ".avi"}
@@ -95,10 +100,26 @@ def topic_dir(ws, p):
     return Path(ws) / p["topic"]
 
 
+_migrated = set()
+
+
+def _migrate(d):
+    """Renomme une fois les fichiers d'étape de l'ancienne numérotation (6 étapes -> 7)."""
+    if str(d) in _migrated:
+        return
+    _migrated.add(str(d))
+    for old, new in LEGACY_FILES.items():
+        try:
+            if (d / old).is_file() and not (d / new).exists():
+                (d / old).rename(d / new)
+        except OSError:
+            pass
+
+
 def gen_dir(ws, p):
-    if p.get("gen_dir"):
-        return Path(p["gen_dir"])
-    return topic_dir(ws, p) / "generateur"
+    d = Path(p["gen_dir"]) if p.get("gen_dir") else topic_dir(ws, p) / "generateur"
+    _migrate(d)
+    return d
 
 
 def build_dir(p):
@@ -159,7 +180,7 @@ def thumb_data(src, width=640):
 
 # ---------- état des étapes ----------
 def step_status(ws, p, n, d=None):
-    """'fait' | 'en-cours' | 'a-faire' (+ 'passe' pour l'étape 5)."""
+    """'fait' | 'en-cours' | 'a-faire' (+ 'passe' pour les étapes 5 et 6)."""
     forced = p.get("etapes_faites") or []
     if n in forced:
         return "fait"
@@ -181,7 +202,11 @@ def step_status(ws, p, n, d=None):
         if props and all(x.get("statut") in ("genere", "refuse") for x in props):
             return "fait"
         return "en-cours"
-    if n == 6:
+    if n == FIN:
+        if d.get("passe"):
+            return "passe"
+        return "fait" if d.get("valide") else "en-cours"
+    if n == MEL:
         if (d.get("production") or {}).get("en_ligne"):
             return "fait"
         return "en-cours" if (d.get("travail") or {}).get("url") or d.get("propals") or d.get("production") else "a-faire"
@@ -192,7 +217,8 @@ def thumbnail(ws, p):
     cands = []
     if p.get("apercu"):
         cands.append(Path(p["apercu"]))
-    caps = step_data(ws, p, 4).get("captures") or []
+    fin = [c for c in step_data(ws, p, FIN).get("captures") or [] if c.get("moment") == "apres"]
+    caps = fin + (step_data(ws, p, 4).get("captures") or [])
     for c in caps:
         if c.get("largeur", 1440) >= 1000:
             cands.append(resolve_media(ws, p, c.get("path")) or Path("/nonexistent"))
@@ -212,13 +238,13 @@ def thumbnail(ws, p):
 
 def summary(ws, p, with_thumb=True):
     statuses = {n: step_status(ws, p, n) for n, _, _ in STEPS}
-    current = next((n for n, _, _ in STEPS if statuses[n] not in ("fait", "passe")), 7)
-    mel = step_data(ws, p, 6)
+    current = next((n for n, _, _ in STEPS if statuses[n] not in ("fait", "passe")), len(STEPS) + 1)
+    mel = step_data(ws, p, MEL)
     out = dict(p)
     out.update({
         "etapes": [{"n": n, "cle": k, "titre": t, "statut": statuses[n]} for n, k, t in STEPS],
         "etape_courante": current,
-        "en_ligne": statuses[6] == "fait",
+        "en_ligne": statuses[MEL] == "fait",
         "url_travail": (mel.get("travail") or {}).get("url") or p.get("url_travail"),
         "propal_active": next((x for x in (mel.get("propals") or []) if not x.get("revoque")
                                and x.get("expire", 0) > _now()), None),
@@ -262,7 +288,7 @@ def create_project(ws, body):
     tpl = (EXT / "templates" / "CLAUDE.md").read_text()
     repl = {"{{CLIENT}}": client, "{{SLUG}}": slug, "{{TYPE}}": typ, "{{URL}}": url or "(aucun : création)",
             "{{SECTEUR}}": p["secteur"] or "non précisé", "{{TOPIC}}": str(td), "{{BUILD}}": str(build_dir(p)),
-            "{{DOMAIN}}": config().get("domaine") or "(à définir à l'étape 6)"}
+            "{{DOMAIN}}": config().get("domaine") or "(à définir à l'étape 7)"}
     for k, v in repl.items():
         tpl = tpl.replace(k, v)
     (td / "CLAUDE.md").write_text(tpl)
@@ -319,16 +345,23 @@ def detail(ws, p):
             props.append(x)
         s5["propositions"] = props
         steps[5] = s5
-    s6 = dict(steps[6] or {})
-    for x in s6.get("propals") or []:
+    s6 = steps[FIN]
+    if s6:
+        s6 = dict(s6)
+        s6["captures"] = media_list(ws, p, s6.get("captures"))
+        steps[FIN] = s6
+    s7 = dict(steps[MEL] or {})
+    for x in s7.get("propals") or []:
         x["active"] = (not x.get("revoque")) and x.get("expire", 0) > _now()
-    steps[6] = s6
+    steps[MEL] = s7
     out["donnees"] = {str(k): v for k, v in steps.items()}
     return out
 
 
 # ---------- écritures depuis l'interface ----------
 def update_step(ws, p, n, body):
+    if n not in STEP_FILE:
+        return 400, {"error": "etape", "message": "Étape inconnue."}
     f = gen_dir(ws, p) / STEP_FILE[n]
     d = _read(f, {})
     body = body or {}
@@ -406,7 +439,21 @@ def update_step(ws, p, n, body):
                     x["statut"] = dec
         if "passe" in body:
             d["passe"] = bool(body["passe"])
-    elif n == 6:  # choix de l'adresse de travail, domaine du client, qui fait le DNS
+    elif n == FIN:  # points relevés par impeccable : accord / refus, remarques, validation
+        if isinstance(body.get("decisions"), dict):
+            for x in d.get("points") or []:
+                dec = body["decisions"].get(str(x.get("id")))
+                if dec in ("accepte", "refuse", "propose") and x.get("statut") != "corrige":
+                    x["statut"] = dec
+        if "remarques" in body:
+            d["remarques"] = str(body["remarques"])[:4000]
+        if "valide" in body:
+            d["valide"] = bool(body["valide"])
+            if d["valide"]:
+                d["valide_le"] = _now()
+        if "passe" in body:
+            d["passe"] = bool(body["passe"])
+    elif n == MEL:  # choix de l'adresse de travail, domaine du client, qui fait le DNS
         if body.get("travail_mode") in ("sous-domaine", "chemin"):
             d["travail_mode"] = body["travail_mode"]
         prod = d.setdefault("production", {})
@@ -490,7 +537,7 @@ def list_files(ws, p):
     return out[:200]
 
 
-# ---------- environnement de mise en ligne (étape 6) ----------
+# ---------- environnement de mise en ligne (étape 7) ----------
 # La page est distribuée : rien n'est supposé (domaine, DNS, validation). On détecte, puis on guide.
 VALIDATIONS = {
     "moi": "Je modifie le DNS moi-même chez mon registrar",
@@ -611,7 +658,7 @@ def dns_line(typ, name, value):
 def publish_plan(ws, p, force=False):
     """Étapes concrètes de mise en ligne pour CE projet, selon l'environnement détecté."""
     env = environment(force)
-    f = gen_dir(ws, p) / STEP_FILE[6]
+    f = gen_dir(ws, p) / STEP_FILE[MEL]
     d = _read(f, {})
     slug, ip, dom = p["slug"], env["ip"], env["domaine"]
     t = d.get("travail") or {}
@@ -655,7 +702,7 @@ def send_dns_request(ws, p, cible):
     plan = publish_plan(ws, p)
     env = plan["env"]
     if env["validation"] != "agent" or not env["agent_dns"]:
-        return 400, {"error": "agent", "message": "Aucun agent de validation DNS configuré (réglages de l'étape 6)."}
+        return 400, {"error": "agent", "message": "Aucun agent de validation DNS configuré (réglages de l'étape 7)."}
     if cible == "joker":
         recs, why = plan["travail"]["joker"], "adresses de travail privées du Générateur de site web (un sous-domaine par client, une fois pour toutes)"
     elif cible == "travail":
@@ -669,7 +716,7 @@ def send_dns_request(ws, p, cible):
     r = subprocess.run(["maxxing", "agents", "send", env["agent_dns"], msg], capture_output=True, text=True, timeout=25)
     if r.returncode != 0:
         return 500, {"error": "agent", "message": (r.stderr or r.stdout).strip()[-400:]}
-    f = gen_dir(ws, p) / STEP_FILE[6]
+    f = gen_dir(ws, p) / STEP_FILE[MEL]
     d = _read(f, {})
     d.setdefault("demandes_dns", []).insert(0, {"cible": cible, "enregistrements": recs, "agent": env["agent_dns"], "envoye": _now()})
     _write(f, d)
@@ -724,7 +771,7 @@ def create_propal(ws, p, hours):
     url = m.group(0).rstrip(".,)") if m else f"{HARNESS}/{name}/"
     if not url.endswith("/"):
         url += "/"
-    f = gen_dir(ws, p) / STEP_FILE[6]
+    f = gen_dir(ws, p) / STEP_FILE[MEL]
     d = _read(f, {})
     d.setdefault("propals", []).insert(0, {"code": code, "site": name, "dir": str(dest), "url": url,
                                            "cree": _now(), "expire": _now() + hours * 3600, "revoque": False})
@@ -733,7 +780,7 @@ def create_propal(ws, p, hours):
 
 
 def revoke_propal(ws, p, code, reason="revoque"):
-    f = gen_dir(ws, p) / STEP_FILE[6]
+    f = gen_dir(ws, p) / STEP_FILE[MEL]
     d = _read(f, {})
     for x in d.get("propals") or []:
         if x.get("code") == code and not x.get("revoque"):
@@ -751,7 +798,7 @@ def expire_all(ws):
     """Appelé par la tâche programmée : coupe les liens de proposition échus."""
     n = 0
     for p in registry()["projets"]:
-        d = step_data(ws, p, 6)
+        d = step_data(ws, p, MEL)
         for x in d.get("propals") or []:
             if not x.get("revoque") and x.get("expire", 0) <= _now():
                 revoke_propal(ws, p, x["code"], "expire")
@@ -774,7 +821,7 @@ def launch_session(p, n, prompt):
     if not prompt:
         return 400, {"error": "prompt", "message": "Demande vide."}
     model = model_id(fam)
-    title = f"{p['client'][:40]} · étape {n} {dict((a, c) for a, _, c in STEPS)[n]}"
+    title = f"{p['client'][:40]} · étape {n} {dict((a, c) for a, _, c in STEPS).get(n, "")}"
     r = subprocess.run(["maxxing", "sessions", "new", p["topic"], prompt, "--model", model, "--title", title, "--json"],
                        capture_output=True, text=True, timeout=25)
     if r.returncode != 0:

@@ -11,7 +11,7 @@ Site web du client {{CLIENT}} ({{TYPE}}), piloté depuis la page « Générateur
 - Secteur : {{SECTEUR}}
 - Topic : `{{TOPIC}}`
 - Build scroll-craft : `{{BUILD}}`
-- Adresse de travail (privée, non indexée) : voir l'étape 6 de la page
+- Adresse de travail (privée, non indexée) : voir l'étape 7 de la page
 
 ## Protocole du Générateur (à suivre à la lettre)
 
@@ -90,7 +90,36 @@ Session « intégrer » : vidéo -> optimiser (ffmpeg : mp4 H.264 + webm, poster
 modification serveur : seulement avec son accord et selon ses règles). Copier dans le build, intégrer à `usage`, passer `integre: true` (+ `note` courte), refaire les captures.
 Ne jamais supprimer un fichier importé.
 
-### Étape 6 — Mise en ligne (`generateur/6-mise-en-ligne.json`)
+### Étape 6 — Finitions design (`generateur/6-finitions.json`)
+Lancée par la page sur le modèle Opus (le plus récent). Skill `impeccable` OBLIGATOIRE (son lanceur n'est pas
+installé : appliquer « Launcher unavailable », lire `reference/critique.md`, `audit.md`, `polish.md`, puis
+`craft-floor.md` avant toute retouche). But : que le site ne fasse pas « généré par IA » et soit fini.
+Respecter le cadrage (`2-cadrage.json`) et la charte récupérée (`1-recuperation.json`) : c'est un affinage,
+pas une refonte ; ne jamais changer un fait, un prix ou un texte du client sans le proposer.
+1. Relecture (aucune modification du site) : écrire d'abord `{"statut": "audit_en_cours"}`, faire les captures
+   « avant » de chaque section (ordinateur 1440 + téléphone 390, `generateur/finitions/avant-sN-1440.jpg`),
+   puis lister les points. Traquer en priorité l'« AI slop » : polices et dégradés par défaut (Inter, violet-bleu),
+   sections interchangeables, grilles de 3 cartes à icône, emojis/icônes décoratifs en série, textes creux ou
+   superlatifs, animations gratuites ou identiques partout, photos mal cadrées ou génériques ; puis typographie,
+   rythme, contrastes, téléphone, accessibilité, vitesse. 5 à 15 points concrets, pas de généralités.
+```json
+{"statut": "audit_pret", "version_build": 1, "maj": 0, "note_avant": 6,
+ "resume": "2-3 phrases : impression générale et ce qui fait le plus « IA »",
+ "points": [{"id": "f1", "zone": "Hero", "categorie": "ai-slop", "gravite": "haute",
+             "constat": "ce qui ne va pas, en langage simple", "correction": "ce que tu feras exactement", "statut": "propose"}],
+ "captures": [{"path": "generateur/finitions/avant-s1-1440.jpg", "largeur": 1440, "section": "Hero", "moment": "avant"}]}
+```
+   `categorie` : ai-slop | typographie | couleurs | mise-en-page | animations | images | textes | accessibilite |
+   responsive | performance ; `gravite` : haute | moyenne | basse ; `note_avant` / `note_apres` sur 10 (facultatif).
+2. La page passe chaque point à `accepte` ou `refuse` (champ `statut`), ajoute `remarques`, `valide`, `passe`.
+3. Corrections (demandées depuis la page) : `statut: "corrections_en_cours"`, appliquer UNIQUEMENT les points
+   `accepte` avec le skill impeccable (polish) sur `{{BUILD}}/site/`, nouvelle version dans `3-build.json`
+   (`versions`), passer chaque point traité à `corrige`, captures « après » (mêmes sections et largeurs,
+   `moment: "apres"`, `generateur/finitions/apres-sN-1440.jpg`), `note_apres`, puis `statut: "termine"`.
+   Une retouche dans `remarques` : l'appliquer de même, puis vider `remarques`. Ne pas toucher à `valide`.
+4. « Refaire un audit » : remplacer les points non `corrige`, garder les autres, nouvelles captures « avant ».
+
+### Étape 7 — Mise en ligne (`generateur/7-mise-en-ligne.json`)
 La page détecte l'environnement (adresse du Harness, IP, domaines, joker DNS, qui valide le DNS) et donne, dans
 chaque demande, l'adresse et la commande exactes : les suivre, ne rien supposer d'autre. Ne JAMAIS modifier
 un DNS ni le serveur (firewall, paquets, services) dans cette session : la page s'en charge (message au client,
