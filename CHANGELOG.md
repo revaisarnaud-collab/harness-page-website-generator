@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 — 2026-12-01
+
+- 8 steps: AI visuals now come before screenshots; new step 7 "Contrôle qualité" (Lighthouse, links, meta, contacts, legal pages).
+- Content and conversion questions in the brief (target, main call to action, contacts, legal pages, languages, tone).
+- Site build starts automatically on Opus; screenshots run on Haiku.
+- Free visual tools: no cost estimate.
+- "Add a visual": pasted screenshots and a UI animation type.
+- No hard-coded domain: it comes from the page settings.
+
 ## 1.0.0 — 2026-12-01 (V1)
 
 First public release.

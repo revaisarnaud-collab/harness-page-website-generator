@@ -11,7 +11,7 @@ Site web du client {{CLIENT}} ({{TYPE}}), piloté depuis la page « Générateur
 - Secteur : {{SECTEUR}}
 - Topic : `{{TOPIC}}`
 - Build scroll-craft : `{{BUILD}}`
-- Adresse de travail (privée, non indexée) : voir l'étape 7 de la page
+- Adresse de travail (privée, non indexée) : voir l'étape 8 de la page
 
 ## Protocole du Générateur (à suivre à la lettre)
 
@@ -39,31 +39,29 @@ photos, vidéos, textes clés, coordonnées, réseaux, secteur. Télécharger le
 
 ### Étape 2 — Cadrage (`generateur/2-cadrage.json`)
 Rempli par l'utilisateur dans la page (`idees`, `attendus`, `objectifs`, `atmosphere` [mots-clés], `pages`, `references`,
-`notes`, `valide`). Si une session est lancée sur cette étape : proposer des pistes dans `suggestions`
+`notes`, `valide`) et, pour le contenu et la conversion : `cible` (texte), `action_principale` (Réserver, Appeler, Demander un devis,
+Écrire sur WhatsApp, Venir sur place, Acheter, S'inscrire…), `contacts` (liste : Téléphone cliquable, E-mail, Formulaire de contact,
+WhatsApp, Plan d'accès, Horaires, Réseaux sociaux), `legal` (Mentions légales, Politique de confidentialité, Cookies), `langues`,
+`ton` (Vouvoiement, Tutoiement, Au choix de Claude). Si une session est lancée sur cette étape : proposer des pistes dans `suggestions`
 (liste de textes) à partir de l'étape 1, sans toucher aux champs de l'utilisateur.
 
 ### Étape 3 — Build (`generateur/3-build.json`)
+Respecter le contenu et la conversion du cadrage : l'`action_principale` visible dès le hero (bouton clair) et reprise en fin de page ;
+chaque `contacts` coché rendu FONCTIONNEL (`tel:`, `mailto:`, `https://wa.me/…`, carte, formulaire) avec les coordonnées de l'étape 1,
+jamais inventées (donnée absente : champ « à compléter » signalé dans `3-build.json` `manques`) ; pages `legal` créées et liées dans le
+pied de page, texte limité aux informations connues du client (jamais de n° d’entreprise, adresse ou raison sociale inventés : « à compléter » ;
+contexte légal : pays du client) ; `langues` et `ton` respectés ; title, meta description, `lang`, favicon et image de partage sur chaque page.
 Skill `scroll-craft` ; build dans `{{BUILD}}` (le site final dans `{{BUILD}}/site/index.html`), à partir des
 étapes 1 (sauf `choix.exclus`) et 2 (cadrage validé obligatoire). Photos du client d'abord ; pas de génération
-IA à cette étape (c'est l'étape 5). Écrire `{"statut": "en_cours"}` au début, puis :
+IA à cette étape (c'est l'étape 4). Écrire `{"statut": "en_cours"}` au début, puis :
 ```json
 {"statut": "termine", "maj": 0, "dossier": "{{BUILD}}", "versions": [{"v": 1, "date": "YYYY-MM-DD", "notes": "..."}]}
 ```
-Relancé avec des corrections (étape 4) : nouvelle version dans `versions`, remettre `4-captures.json` `valide` à false.
+Relancé avec des corrections (étape 5, captures) : nouvelle version dans `versions`, remettre `5-captures.json` `valide` à false.
 
-### Étape 4 — Captures (`generateur/4-captures.json`)
+### Étape 4 — Visuels IA (`generateur/4-visuels.json`)
 Lancée par la page sur le modèle Sonnet (le plus récent) : rester économe, pas de sous-agents Opus.
-Captures de CHAQUE section en double : ordinateur (`largeur` 1440) ET téléphone (`largeur` 390), champ `largeur` obligatoire (la page les sépare en onglets Ordinateur / Téléphone), même `section` pour les deux formats, fichiers `sN-1440.jpg` / `sN-390.jpg`, du build (Chromium : voir le skill scroll-craft),
-copiées dans `generateur/captures/`.
-```json
-{"maj": 0, "version": 1, "captures": [{"path": "generateur/captures/s1-1440.jpg", "largeur": 1440, "section": "Hero"}]}
-```
-La page ajoute `remarques` (par chemin de capture), `remarque_generale` et `valide`. S'il y a des remarques :
-les appliquer au build (étape 3), refaire les captures, vider `remarques` traitées dans `remarques_traitees`.
-
-### Étape 5 — Visuels IA (`generateur/5-visuels.json`)
-Lancée par la page sur le modèle Sonnet (le plus récent) : rester économe, pas de sous-agents Opus.
-Seulement si un visuel manque. Outils possibles : catalogue `<workspace>/extensions/generateur-site/data/outils.json`
+Avant les captures : le client valide ensuite le site complet, visuels compris. Seulement si un visuel manque. Outils possibles : catalogue `<workspace>/extensions/generateur-site/data/outils.json`
 (Higgsfield, kie.ai, Remotion, HyperFrames, animation HTML/CSS, retouche, import manuel…). N'utiliser QUE les
 `outils_autorises` choisis dans la page (+ `consigne_outils`) ; privilégier le gratuit à rendu équivalent.
 D'abord le solde de chaque outil payant autorisé et l'estimation du coût de chaque visuel, puis PROPOSER sans rien générer
@@ -79,16 +77,29 @@ choisis, `a_reestimer: true` : rédiger un `prompt` détaillé et fidèle à la 
 estimer `cout`/`unite`, compléter `usage`/`pourquoi` si vide, puis enlever `a_reestimer`. Ne jamais supprimer ni réécrire `demande`. La page passe chaque proposition à `accepte` ou `refuse` et peut
 changer son `outil` (elle met alors `a_reestimer: true`) : réestimer = recalculer `cout`/`unite`/`modele` avec le nouvel
 outil, puis enlever `a_reestimer`.
+Une proposition `source: "user"` peut avoir `images` : captures collées par l'utilisateur (chemins relatifs au topic) montrant EXACTEMENT l'endroit à modifier. Les regarder (Read) avant de rédiger le prompt et de modifier le site, et les joindre comme référence quand l'outil le permet.
+Type `animation-ui` (outils magicui, shadcn, fluid, css ; gratuits) : aller sur le site de la bibliothèque (magicui.design, ui.shadcn.com, fluidfunctionalism.com) chercher le composant ou l'effet qui correspond à la demande (ou le lien donné), n'utiliser que des composants LIBRES (MIT) et ignorer/signaler tout composant payant ou pro. Lire son code, le transposer en CSS/JS pur léger (pas de React ni Tailwind), l'adapter à la charte, l'intégrer au build, et noter dans `pourquoi` la source (URL) et la licence.
+Outil gratuit (`payant: false` dans outils.json) : aucune estimation ; la page ne met pas `a_reestimer`, `cout: 0`, `unite: "gratuit"`. Si le `prompt` d'une proposition gratuite est vide, le rédiger au moment de générer, sans attendre d'estimation.
 Session relancée pour générer : UNIQUEMENT les `accepte`, chacun avec SON outil, dans la limite de son coût estimé ;
 télécharger dans `generateur/visuels/`, `statut: "genere"`, `fichier` renseigné. Outil `manuel` : donner le prompt
-prêt à copier, attendre les fichiers de l'utilisateur dans `attachments/`. Puis intégrer au build et refaire les captures.
+prêt à copier, attendre les fichiers de l'utilisateur dans `attachments/`. Puis intégrer au build (les captures de l'étape 5 viennent après).
 Fichiers importés (faits hors Harness) : propositions `source: "import"` (id `iN`), `outil: "manuel"`, `statut: "genere"`,
 `fichier` (dans `generateur/imports/` ou `attachments/`), `usage` = emplacement, `demande` = consigne de l'utilisateur, `integre: false`.
 Session « intégrer » : vidéo -> optimiser (ffmpeg : mp4 H.264 + webm, poster, sans son si fond) ; image -> webp ;
 `.glb`/`.gltf` -> model-viewer ou three.js ; Lottie `.json` -> lottie-web ; zip -> décompresser dans `generateur/imports/<nom>/`.
 `.blend` : rendu seulement si `which blender` répond, sinon demander à l'utilisateur un export .mp4 ou .glb (installer Blender =
-modification serveur : seulement avec son accord et selon ses règles). Copier dans le build, intégrer à `usage`, passer `integre: true` (+ `note` courte), refaire les captures.
+modification serveur : seulement avec son accord et selon ses règles). Copier dans le build, intégrer à `usage`, passer `integre: true` (+ `note` courte).
 Ne jamais supprimer un fichier importé.
+
+### Étape 5 — Captures (`generateur/5-captures.json`)
+Lancée par la page sur le modèle Sonnet (le plus récent) : rester économe, pas de sous-agents Opus.
+Captures de CHAQUE section en double : ordinateur (`largeur` 1440) ET téléphone (`largeur` 390), champ `largeur` obligatoire (la page les sépare en onglets Ordinateur / Téléphone), même `section` pour les deux formats, fichiers `sN-1440.jpg` / `sN-390.jpg`, du build (Chromium : voir le skill scroll-craft),
+copiées dans `generateur/captures/`.
+```json
+{"maj": 0, "version": 1, "captures": [{"path": "generateur/captures/s1-1440.jpg", "largeur": 1440, "section": "Hero"}]}
+```
+La page ajoute `remarques` (par chemin de capture), `remarque_generale` et `valide`. S'il y a des remarques :
+les appliquer au build (étape 3), refaire les captures, vider `remarques` traitées dans `remarques_traitees`.
 
 ### Étape 6 — Finitions design (`generateur/6-finitions.json`)
 Lancée par la page sur le modèle Opus (le plus récent). Skill `impeccable` OBLIGATOIRE (son lanceur n'est pas
@@ -119,7 +130,34 @@ pas une refonte ; ne jamais changer un fait, un prix ou un texte du client sans 
    Une retouche dans `remarques` : l'appliquer de même, puis vider `remarques`. Ne pas toucher à `valide`.
 4. « Refaire un audit » : remplacer les points non `corrige`, garder les autres, nouvelles captures « avant ».
 
-### Étape 7 — Mise en ligne (`generateur/7-mise-en-ligne.json`)
+### Étape 7 — Contrôle qualité (`generateur/7-controle.json`)
+Lancée par la page sur le modèle Sonnet (le plus récent) : rester économe. But : des MESURES chiffrées et une liste de points à
+corriger avant de publier ; ce n'est pas une relecture de design (étape 6). Mesurer le build `{{BUILD}}/site/` servi en local
+(Lighthouse 13 est installé : `CHROME_PATH=<chemin de Chromium> lighthouse <URL> --chrome-flags="--headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage" --only-categories=performance,accessibility,best-practices,seo --output=json --output-path=./rapport.json --quiet` ; ajouter `--preset=desktop` pour l'ordinateur, par défaut = téléphone ; si la commande échoue, mesures maison : poids, temps de chargement, DOM). Skill `seo-audit` pour le référencement. Ne JAMAIS modifier le site pendant le contrôle.
+1. Écrire d'abord `{"statut": "controle_en_cours"}`, puis mesurer (ordinateur ET téléphone quand c'est pertinent) :
+   Lighthouse (performance, accessibilité, bonnes pratiques, SEO), poids de la page et des médias, nombre de requêtes, liens
+   internes et externes cassés, title et meta description de chaque page, balises Open Graph, favicon, `lang`, texte alternatif des
+   images, contrastes, `robots.txt`/`sitemap.xml` (pour la production), contact fonctionnel (téléphone cliquable, e-mail,
+   formulaire, WhatsApp, carte) et pages légales (mentions légales, confidentialité : règles du pays du client, ne rien inventer, signaler
+   ce qui manque), respect du cadrage (`action_principale` visible, `contacts` cochés fonctionnels, pages `legal` présentes, `langues`, `ton`), absence de contenu factice (lorem ipsum, textes de test), HTTPS/ressources mixtes.
+```json
+{"statut": "controle_pret", "version_build": 1, "maj": 0, "note_avant": 6,
+ "resume": "2-3 phrases : état général et les 2-3 points les plus importants",
+ "mesures": [{"id": "lh-perf-mobile", "libelle": "Vitesse (téléphone)", "valeur": 72, "unite": "/100", "seuil": "≥ 90",
+              "etat": "ok|attention|mauvais", "detail": "explication courte"}],
+ "points": [{"id": "q1", "zone": "Accueil", "categorie": "seo", "gravite": "haute",
+             "constat": "ce qui ne va pas, en langage simple", "correction": "ce que tu feras exactement", "statut": "propose"}]}
+```
+   `categorie` : seo | performance | accessibilite | liens | contact | legal | technique | responsive | securite | contenu ;
+   `gravite` : haute | moyenne | basse ; 5 à 15 points concrets, pas de généralités ; `etat` d'une mesure d'après son seuil.
+2. La page passe chaque point à `accepte` ou `refuse` (champ `statut`), ajoute `valide` et `passe`.
+3. Corrections (demandées depuis la page) : `statut: "corrections_en_cours"`, appliquer UNIQUEMENT les points `accepte` sur
+   `{{BUILD}}/site/`, nouvelle version dans `3-build.json` (`versions`), passer chaque point traité à `corrige`, copier les
+   anciennes `mesures` dans `mesures_avant`, refaire toutes les mesures, `note_apres`, puis `statut: "termine"`. Ne pas toucher à `valide`.
+   Un fait, un prix ou un texte du client ne change jamais sans être proposé comme point.
+4. « Refaire le contrôle » : remplacer les points non `corrige`, garder les autres, nouvelles mesures.
+
+### Étape 8 — Mise en ligne (`generateur/8-mise-en-ligne.json`)
 La page détecte l'environnement (adresse du Harness, IP, domaines, joker DNS, qui valide le DNS) et donne, dans
 chaque demande, l'adresse et la commande exactes : les suivre, ne rien supposer d'autre. Ne JAMAIS modifier
 un DNS ni le serveur (firewall, paquets, services) dans cette session : la page s'en charge (message au client,

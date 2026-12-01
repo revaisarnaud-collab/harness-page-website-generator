@@ -1,11 +1,120 @@
-{"version": 1,
+{
+ "version": 1,
  "_aide": "Catalogue des outils de génération de l'étape 5. Ajouter un outil = un objet de plus. dispo: mcp:<nom> (serveur MCP connecté), cle:<NOM> (clé dans Settings -> Keys), local (toujours). unite = unité du coût.",
  "outils": [
-  {"id": "higgsfield", "nom": "Higgsfield", "types": ["image", "video"], "payant": true, "unite": "crédits", "dispo": "mcp:Higgsfield", "comment": "MCP Higgsfield : generate_image(_batch), generate_video(_batch), remove_background, upscale_* ; solde avec balance, coût avec estimate_image_cost / estimate_video_cost."},
-  {"id": "kie", "nom": "kie.ai", "types": ["image", "video"], "payant": true, "unite": "$", "dispo": "cle:KIE_AI_API_KEY", "comment": "Script du skill scroll-craft : node <skill>/scripts/kie.mjs (probe, puis génération)."},
-  {"id": "remotion", "nom": "Remotion (local)", "types": ["video"], "payant": false, "unite": "gratuit", "dispo": "local", "comment": "Skill video-motion-design : maxxing video new DIR / maxxing video render DIR (motion design, textes animés, diaporamas de photos)."},
-  {"id": "hyperframes", "nom": "HyperFrames (local)", "types": ["video"], "payant": false, "unite": "gratuit", "dispo": "local", "comment": "Skills hyperframes / hyperframes-cli / media-use (npx hyperframes), outils gratuits uniquement."},
-  {"id": "css", "nom": "Animation HTML/CSS/canvas", "types": ["animation"], "payant": false, "unite": "gratuit", "dispo": "local", "comment": "Effet construit directement dans la page (dégradés, particules, parallaxe, SVG animé), sans fichier généré."},
-  {"id": "retouche", "nom": "Retouche des photos du client", "types": ["image"], "payant": false, "unite": "gratuit", "dispo": "local", "comment": "Skill image-edit (ImageMagick / ffmpeg) : recadrage, détourage simple, étalonnage, extraits vidéo."},
-  {"id": "manuel", "nom": "Import manuel (autre outil)", "types": ["image", "video"], "payant": false, "unite": "selon l'outil", "dispo": "local", "comment": "L'utilisateur génère avec l'outil de son choix et dépose les fichiers dans attachments/ ; la session donne le prompt prêt à copier."}
- ]}
+  {
+   "id": "higgsfield",
+   "nom": "Higgsfield",
+   "types": [
+    "image",
+    "video"
+   ],
+   "payant": true,
+   "unite": "crédits",
+   "dispo": "mcp:Higgsfield",
+   "comment": "MCP Higgsfield : generate_image(_batch), generate_video(_batch), remove_background, upscale_* ; solde avec balance, coût avec estimate_image_cost / estimate_video_cost."
+  },
+  {
+   "id": "kie",
+   "nom": "kie.ai",
+   "types": [
+    "image",
+    "video"
+   ],
+   "payant": true,
+   "unite": "$",
+   "dispo": "cle:KIE_AI_API_KEY",
+   "comment": "Script du skill scroll-craft : node <skill>/scripts/kie.mjs (probe, puis génération)."
+  },
+  {
+   "id": "remotion",
+   "nom": "Remotion (local)",
+   "types": [
+    "video"
+   ],
+   "payant": false,
+   "unite": "gratuit",
+   "dispo": "local",
+   "comment": "Skill video-motion-design : maxxing video new DIR / maxxing video render DIR (motion design, textes animés, diaporamas de photos)."
+  },
+  {
+   "id": "hyperframes",
+   "nom": "HyperFrames (local)",
+   "types": [
+    "video"
+   ],
+   "payant": false,
+   "unite": "gratuit",
+   "dispo": "local",
+   "comment": "Skills hyperframes / hyperframes-cli / media-use (npx hyperframes), outils gratuits uniquement."
+  },
+  {
+   "id": "css",
+   "nom": "Animation HTML/CSS/canvas",
+   "types": [
+    "animation",
+    "animation-ui"
+   ],
+   "payant": false,
+   "unite": "gratuit",
+   "dispo": "local",
+   "comment": "Effet construit directement dans la page (dégradés, particules, parallaxe, SVG animé), sans fichier généré."
+  },
+  {
+   "id": "retouche",
+   "nom": "Retouche des photos du client",
+   "types": [
+    "image"
+   ],
+   "payant": false,
+   "unite": "gratuit",
+   "dispo": "local",
+   "comment": "Skill image-edit (ImageMagick / ffmpeg) : recadrage, détourage simple, étalonnage, extraits vidéo."
+  },
+  {
+   "id": "manuel",
+   "nom": "Import manuel (autre outil)",
+   "types": [
+    "image",
+    "video"
+   ],
+   "payant": false,
+   "unite": "selon l'outil",
+   "dispo": "local",
+   "comment": "L'utilisateur génère avec l'outil de son choix et dépose les fichiers dans attachments/ ; la session donne le prompt prêt à copier."
+  },
+  {
+   "id": "magicui",
+   "nom": "Magic UI (composants animés)",
+   "types": [
+    "animation-ui"
+   ],
+   "payant": false,
+   "unite": "gratuit",
+   "dispo": "local",
+   "comment": "https://magicui.design/ : Composants LIBRES uniquement (MIT) ; jamais un composant payant/pro. Lire le code du composant sur le site, le transposer en CSS/JS pur léger (pas de React/Tailwind), citer la source et la licence."
+  },
+  {
+   "id": "shadcn",
+   "nom": "shadcn/ui",
+   "types": [
+    "animation-ui"
+   ],
+   "payant": false,
+   "unite": "gratuit",
+   "dispo": "local",
+   "comment": "https://ui.shadcn.com/ : Composants LIBRES uniquement (MIT) ; jamais un composant payant/pro. Lire le code du composant sur le site, le transposer en CSS/JS pur léger (pas de React/Tailwind), citer la source et la licence."
+  },
+  {
+   "id": "fluid",
+   "nom": "Fluid Functionalism",
+   "types": [
+    "animation-ui"
+   ],
+   "payant": false,
+   "unite": "gratuit",
+   "dispo": "local",
+   "comment": "https://www.fluidfunctionalism.com/ : Composants LIBRES uniquement (MIT) ; jamais un composant payant/pro. Lire le code du composant sur le site, le transposer en CSS/JS pur léger (pas de React/Tailwind), citer la source et la licence."
+  }
+ ]
+}

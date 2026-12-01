@@ -28,26 +28,32 @@ PROJECT = "client-prospection"
 BUILDS = EXT.parent.parent / "scrollcraft" / "builds"   # <workspace>/scrollcraft/builds (skill scroll-craft)
 WWW_PROPAL = Path("/var/www/propal")
 THUMBS = DATA / "thumbs"
-HARNESS = ""   # repli : l'adresse réelle vient de `maxxing status`
-CONFIG = DATA / "config.json"                 # réglages de mise en ligne de CET utilisateur (page, étape 7)
+DOMAIN = ""   # le domaine des adresses de travail vient de data/config.json (page, étape Mise en ligne)
+HARNESS = ""   # l'adresse réelle vient de `maxxing status`
+CONFIG = DATA / "config.json"                 # réglages de mise en ligne de CET utilisateur (page, étape 8)
 ENV_CACHE = DATA / "env-cache.json"
 PROPAL_HOURS_DEFAULT = 48
 # Étapes lancées directement sur un modèle précis (famille -> dernier modèle connu du serveur)
 # étape 6 (finitions design, skill impeccable) : modèle le plus fort, le goût compte
-MODELES_ETAPES = {1: "sonnet", 4: "sonnet", 5: "sonnet", 6: "opus"}
+MODELES_ETAPES = {1: "sonnet", 3: "opus", 4: "sonnet", 5: "haiku", 6: "opus", 7: "sonnet"}
+MODELS_STATE = Path("/var/lib/claude-maxxing/claude-models.json")
 
 STEPS = [
     (1, "recuperation", "Récupération"),
     (2, "cadrage", "Cadrage"),
     (3, "build", "Création du site"),
-    (4, "captures", "Captures"),
-    (5, "visuels", "Visuels IA"),
+    (4, "visuels", "Visuels IA"),
+    (5, "captures", "Captures"),
     (6, "finitions", "Finitions design"),
-    (7, "mise-en-ligne", "Mise en ligne"),
+    (7, "controle", "Contrôle qualité"),
+    (8, "mise-en-ligne", "Mise en ligne"),
 ]
-MEL = 7          # étape « Mise en ligne »
+MEL = 8          # étape « Mise en ligne »
+QC = 7           # étape « Contrôle qualité » (mesures + points à accepter, comme les finitions)
 FIN = 6          # étape « Finitions design » (skill impeccable)
-LEGACY_FILES = {"6-mise-en-ligne.json": "7-mise-en-ligne.json"}   # avant l'ajout des finitions (2026-11-30)
+# anciennes numérotations : 6 étapes (avant les finitions, 2026-11-30) puis 7 étapes (avant le contrôle qualité, 2026-12-01)
+LEGACY_FILES = {"6-mise-en-ligne.json": "8-mise-en-ligne.json", "7-mise-en-ligne.json": "8-mise-en-ligne.json",
+                "4-captures.json": "5-captures.json", "5-visuels.json": "4-visuels.json"}   # visuels avant captures (2026-12-01)
 STEP_FILE = {n: f"{n}-{k}.json" for n, k, _ in STEPS}
 IMG_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg", ".avif"}
 VID_EXT = {".mp4", ".webm", ".mov", ".m4v", ".mkv", ".avi"}
@@ -180,7 +186,7 @@ def thumb_data(src, width=640):
 
 # ---------- état des étapes ----------
 def step_status(ws, p, n, d=None):
-    """'fait' | 'en-cours' | 'a-faire' (+ 'passe' pour les étapes 5 et 6)."""
+    """'fait' | 'en-cours' | 'a-faire' (+ 'passe' pour les étapes 4, 6 et 7)."""
     forced = p.get("etapes_faites") or []
     if n in forced:
         return "fait"
@@ -193,16 +199,16 @@ def step_status(ws, p, n, d=None):
         return "fait" if d.get("valide") else "en-cours"
     if n == 3:
         return "fait" if d.get("statut") == "termine" else "en-cours"
-    if n == 4:
-        return "fait" if d.get("valide") else ("en-cours" if d.get("captures") else "a-faire")
     if n == 5:
+        return "fait" if d.get("valide") else ("en-cours" if d.get("captures") else "a-faire")
+    if n == 4:
         if d.get("besoin") is False or d.get("passe"):
             return "passe"
         props = d.get("propositions") or []
         if props and all(x.get("statut") in ("genere", "refuse") for x in props):
             return "fait"
         return "en-cours"
-    if n == FIN:
+    if n in (FIN, QC):
         if d.get("passe"):
             return "passe"
         return "fait" if d.get("valide") else "en-cours"
@@ -218,7 +224,7 @@ def thumbnail(ws, p):
     if p.get("apercu"):
         cands.append(Path(p["apercu"]))
     fin = [c for c in step_data(ws, p, FIN).get("captures") or [] if c.get("moment") == "apres"]
-    caps = fin + (step_data(ws, p, 4).get("captures") or [])
+    caps = fin + (step_data(ws, p, 5).get("captures") or [])
     for c in caps:
         if c.get("largeur", 1440) >= 1000:
             cands.append(resolve_media(ws, p, c.get("path")) or Path("/nonexistent"))
@@ -288,7 +294,7 @@ def create_project(ws, body):
     tpl = (EXT / "templates" / "CLAUDE.md").read_text()
     repl = {"{{CLIENT}}": client, "{{SLUG}}": slug, "{{TYPE}}": typ, "{{URL}}": url or "(aucun : création)",
             "{{SECTEUR}}": p["secteur"] or "non précisé", "{{TOPIC}}": str(td), "{{BUILD}}": str(build_dir(p)),
-            "{{DOMAIN}}": config().get("domaine") or "(à définir à l'étape 7)"}
+            "{{DOMAIN}}": config().get("domaine") or DOMAIN or "(ton domaine)"}
     for k, v in repl.items():
         tpl = tpl.replace(k, v)
     (td / "CLAUDE.md").write_text(tpl)
@@ -327,12 +333,12 @@ def detail(ws, p):
             s1["logo_data"] = thumb_data(f, 320) if f else None
         s1["medias"] = media_list(ws, p, s1.get("medias"))
         steps[1] = s1
-    s4 = steps[4]
+    s4 = steps[5]
     if s4:
         s4 = dict(s4)
         s4["captures"] = media_list(ws, p, s4.get("captures"))
-        steps[4] = s4
-    s5 = steps[5]
+        steps[5] = s4
+    s5 = steps[4]
     if s5:
         s5 = dict(s5)
         props = []
@@ -344,7 +350,7 @@ def detail(ws, p):
                 x["taille"] = f.stat().st_size
             props.append(x)
         s5["propositions"] = props
-        steps[5] = s5
+        steps[4] = s5
     s6 = steps[FIN]
     if s6:
         s6 = dict(s6)
@@ -370,7 +376,8 @@ def update_step(ws, p, n, body):
         if "valide" in body:
             d["valide"] = bool(body["valide"])
     elif n == 2:  # formulaire de cadrage
-        for k in ("idees", "attendus", "objectifs", "atmosphere", "pages", "references", "notes"):
+        for k in ("idees", "attendus", "objectifs", "atmosphere", "pages", "references", "notes", "cible",
+                  "action_principale", "ton", "contacts", "legal", "langues"):
             if k in body:
                 v = body[k]
                 d[k] = [str(x)[:200] for x in v][:40] if isinstance(v, list) else str(v)[:5000]
@@ -378,23 +385,24 @@ def update_step(ws, p, n, body):
             d["valide"] = bool(body["valide"])
             if d["valide"]:
                 d["valide_le"] = _now()
-    elif n == 4:  # remarques sur les captures, validation du rendu
+    elif n == 5:  # remarques sur les captures, validation du rendu
         if "remarques" in body and isinstance(body["remarques"], dict):
             d["remarques"] = {str(k)[:300]: str(v)[:2000] for k, v in body["remarques"].items() if str(v).strip()}
         if "remarque_generale" in body:
             d["remarque_generale"] = str(body["remarque_generale"])[:4000]
         if "valide" in body:
             d["valide"] = bool(body["valide"])
-    elif n == 5:  # outils autorisés, accord / refus des visuels, changement d'outil
+    elif n == 4:  # outils autorisés, accord / refus des visuels, changement d'outil
         dem = body.get("nouvelle_demande")
         if isinstance(dem, dict) and str(dem.get("texte", "")).strip():
             props = d.setdefault("propositions", [])
             n_id = 1 + max([int(x["id"][1:]) for x in props if str(x.get("id", "")).startswith("d") and x["id"][1:].isdigit()] or [0])
-            typ = dem.get("type") if dem.get("type") in ("image", "video", "animation") else "video"
+            typ = dem.get("type") if dem.get("type") in ("image", "video", "animation", "animation-ui") else "video"
             props.insert(0, {"id": f"d{n_id}", "source": "user", "demande": str(dem["texte"]).strip()[:3000],
                              "usage": str(dem.get("section") or "").strip()[:120] or "Demande de l'utilisateur", "type": typ,
                              "outil": str(dem.get("outil") or "")[:40], "prompt": "", "modele": "", "cout": None,
-                             "unite": "", "statut": "propose", "fichier": None, "a_reestimer": True, "cree": _now()})
+                             "images": [str(i)[:300] for i in (dem.get("images") or [])[:6] if isinstance(i, str) and resolve_media(ws, p, i)],
+                             "unite": "", "statut": "propose", "fichier": None, "a_reestimer": _payant(dem.get("outil")), "cree": _now()})
             d["besoin"] = True
             d["passe"] = False
         imp = body.get("importer")
@@ -404,7 +412,7 @@ def update_step(ws, p, n, body):
                 return 400, {"error": "fichier", "message": "Fichier introuvable dans le dossier du client."}
             props = d.setdefault("propositions", [])
             n_id = 1 + max([int(x["id"][1:]) for x in props if str(x.get("id", "")).startswith("i") and x["id"][1:].isdigit()] or [0])
-            typ = imp.get("type") if imp.get("type") in ("image", "video", "animation", "3d", "autre") else "autre"
+            typ = imp.get("type") if imp.get("type") in ("image", "video", "animation", "animation-ui", "3d", "autre") else "autre"
             props.insert(0, {"id": f"i{n_id}", "source": "import", "usage": str(imp.get("section") or "").strip()[:120] or src.name,
                              "type": typ, "outil": "manuel", "demande": str(imp.get("consigne") or "").strip()[:3000],
                              "prompt": "", "modele": "", "cout": 0, "unite": "gratuit", "statut": "genere",
@@ -431,7 +439,7 @@ def update_step(ws, p, n, body):
             if o and o != x.get("outil"):
                 x["outil_propose"] = x.get("outil_propose") or x.get("outil")
                 x["outil"] = str(o)[:40]
-                x["a_reestimer"] = True
+                x["a_reestimer"] = _payant(x["outil"])
         if "decisions" in body and isinstance(body["decisions"], dict):
             for x in d.get("propositions") or []:
                 dec = body["decisions"].get(str(x.get("id")))
@@ -439,7 +447,7 @@ def update_step(ws, p, n, body):
                     x["statut"] = dec
         if "passe" in body:
             d["passe"] = bool(body["passe"])
-    elif n == FIN:  # points relevés par impeccable : accord / refus, remarques, validation
+    elif n in (FIN, QC):  # points relevés (impeccable / contrôle qualité) : accord / refus, remarques, validation
         if isinstance(body.get("decisions"), dict):
             for x in d.get("points") or []:
                 dec = body["decisions"].get(str(x.get("id")))
@@ -472,7 +480,7 @@ def update_step(ws, p, n, body):
     return None
 
 
-# ---------- import de fichiers faits hors Harness (étape 5) ----------
+# ---------- import de fichiers faits hors Harness (étape 4) ----------
 def import_dir(ws, p):
     return gen_dir(ws, p) / "imports"
 
@@ -537,7 +545,7 @@ def list_files(ws, p):
     return out[:200]
 
 
-# ---------- environnement de mise en ligne (étape 7) ----------
+# ---------- environnement de mise en ligne (étape 8) ----------
 # La page est distribuée : rien n'est supposé (domaine, DNS, validation). On détecte, puis on guide.
 VALIDATIONS = {
     "moi": "Je modifie le DNS moi-même chez mon registrar",
@@ -702,7 +710,7 @@ def send_dns_request(ws, p, cible):
     plan = publish_plan(ws, p)
     env = plan["env"]
     if env["validation"] != "agent" or not env["agent_dns"]:
-        return 400, {"error": "agent", "message": "Aucun agent de validation DNS configuré (réglages de l'étape 7)."}
+        return 400, {"error": "agent", "message": "Aucun agent de validation DNS configuré (réglages de l'étape 8)."}
     if cible == "joker":
         recs, why = plan["travail"]["joker"], "adresses de travail privées du Générateur de site web (un sous-domaine par client, une fois pour toutes)"
     elif cible == "travail":
@@ -808,8 +816,19 @@ def expire_all(ws):
 
 # ---------- lancement des sessions ----------
 def model_id(family):
-    # alias Claude Code ("sonnet", "opus") : toujours le dernier modèle de la famille
-    return family
+    latest = _read(MODELS_STATE, {}).get("latest") or []
+    return next((m for m in latest if f"-{family}-" in m), f"claude-{family}-5-5")
+
+
+def _payant(outil_id):
+    """Vrai si l'outil est payant ou inconnu (donc à estimer) ; faux s'il est gratuit."""
+    try:
+        for o in json.loads(OUTILS.read_text()).get("outils", []):
+            if o.get("id") == outil_id:
+                return o.get("payant") is not False
+    except Exception:
+        pass
+    return True
 
 
 def launch_session(p, n, prompt):
@@ -833,7 +852,7 @@ def launch_session(p, n, prompt):
     return {"mode": "started", "session": out.get("session"), "path": out.get("path") or p["topic"], "model": model}
 
 
-# ---------- outils de génération (étape 5) ----------
+# ---------- outils de génération (étape 4) ----------
 OUTILS = DATA / "outils.json"
 _dispo_cache = {"t": 0, "mcp": "", "keys": ""}
 
@@ -921,6 +940,11 @@ def handle(ctx, method, path, query, body):
                 n = int((body or {}).get("etape"))
             except (TypeError, ValueError):
                 return 400, {"error": "etape"}
+            if n == 3 and (body or {}).get("auto"):  # lancement automatique : une seule fois par projet
+                mk = gen_dir(ws, p) / ".auto3"
+                if mk.exists():
+                    return {"mode": "deja"}
+                mk.write_text(_now())
             return launch_session(p, n, (body or {}).get("prompt"))
         if rest == ["propal"] and method == "POST":
             err = create_propal(ws, p, (body or {}).get("heures", PROPAL_HOURS_DEFAULT))
