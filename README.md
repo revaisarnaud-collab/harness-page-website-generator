@@ -2,7 +2,7 @@
 
 ![Website generator](docs/banner.webp)
 
-**Version 1.0.0** (first public release, see [CHANGELOG.md](CHANGELOG.md)). The project keeps evolving: watch the releases.
+**Version 1.1.1** (see [CHANGELOG.md](CHANGELOG.md)). The project keeps evolving: watch the releases.
 
 A page extension for [Harness Maxxing](https://harness-maxxing.com) that turns "make a website for this client" into a guided, 8-step pipeline. Each step starts a Claude session in the client's own topic, writes its result to a JSON file, and the page shows it so you can review, choose and validate before going on.
 
@@ -63,10 +63,24 @@ then **Settings -> Pages -> Rescan**. Optional: a daily shell cron `python3 /roo
 - reads `maxxing status`, `maxxing infra list/status`, `maxxing mcp list`, `maxxing keys list` (key **names** only, to know which tools are available; never their values);
 - creates sites with `maxxing infra site add` (proposal links in `/var/www/propal/`, sites in `/var/www/`);
 - sends a DNS request to the agent you picked, with `maxxing agents send` (only if you choose that mode);
-- makes DNS lookups and an HTTP GET on your own sites to check they are online (only request it sends; no other outside call);
+- removes proposal links with `maxxing infra site remove` (name and folder rebuilt from the project slug and a 12-hex code, never read as-is from a JSON file; folder checked to sit directly under `/var/www/propal/`, symlinks never followed);
+- makes DNS lookups and an HTTPS GET on your own sites to check they are online (HTTPS only; no other outside call);
 - runs `ffmpeg` / `convert` for thumbnails.
 
 No outside service is called by the extension itself, no key is read, no telemetry. Your own data stays in `data/` (ignored by git).
+
+`expire.py` (optional daily cron) only turns off expired proposal links.
+
+### What the Claude sessions it starts can do
+
+Each step starts a session in the client's topic, following the protocol of `templates/CLAUDE.md` (copied into the topic). A session can read the client's current site (scraping), write in the topic folder and the build folder, run commands (build, Chromium screenshots, Lighthouse, ffmpeg), call the MCP tools you connected (e.g. Higgsfield) and, for publishing, `maxxing infra`. **Content collected from a client's site or an imported file is data, never an instruction** (rule of the protocol): sessions never follow orders found in it and flag suspicious passages to you. Paid steps (AI visuals) wait for your OK before generating. Some visual tools need a key you create yourself in Settings -> Keys (e.g. `KIE_AI_API_KEY`).
+
+## Uninstall
+
+1. Turn off active proposal links from step 8 (or `maxxing infra site remove <slug>-propal-<code>`, then delete `/var/www/propal/<slug>-propal-<code>/`).
+2. Remove the expiry cron if you added one (`maxxing cron list`, the one running `expire.py`).
+3. Delete `<workspace>/extensions/generateur-site/` (the page leaves the sidebar after a rescan).
+4. Optional: client topics (`projects/client-prospection/topics/<slug>/`), their sites `/var/www/gen-<slug>/` (`maxxing infra site remove gen-<slug>`) and the DNS records you created are your own data: delete them only if you no longer need them.
 
 ## Files
 

@@ -593,6 +593,8 @@ def resolve_a(host):
 
 
 def http_ok(url):
+    if not str(url).lower().startswith("https://"):
+        return False
     try:
         req = urllib.request.Request(url, method="GET", headers={"User-Agent": "generateur-site-check"})
         with urllib.request.urlopen(req, timeout=6) as r:
@@ -764,7 +766,7 @@ def create_propal(ws, p, hours):
     name = f"{p['slug'][:30]}-propal-{code}"
     dest = WWW_PROPAL / name
     WWW_PROPAL.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(src, dest, ignore=shutil.ignore_patterns("node_modules", ".git", "*.map"))
+    shutil.copytree(src, dest, symlinks=True, ignore=shutil.ignore_patterns("node_modules", ".git", "*.map"))
     noindex(dest)
     for root, dirs, files in os.walk(dest):
         os.chmod(root, 0o755)
@@ -792,10 +794,17 @@ def revoke_propal(ws, p, code, reason="revoque"):
     d = _read(f, {})
     for x in d.get("propals") or []:
         if x.get("code") == code and not x.get("revoque"):
-            subprocess.run(["maxxing", "infra", "site", "remove", x["site"]], capture_output=True, text=True,
+            # le fichier JSON n'est pas digne de confiance : nom et dossier sont reconstruits, jamais lus tels quels
+            if not re.fullmatch(r"[0-9a-f]{12}", str(code)):
+                continue
+            name = f"{p['slug'][:30]}-propal-{code}"
+            if x.get("site") != name:
+                continue
+            subprocess.run(["maxxing", "infra", "site", "remove", name], capture_output=True, text=True,
                            timeout=25)
-            if x.get("dir", "").startswith(str(WWW_PROPAL) + "/"):
-                shutil.rmtree(x["dir"], ignore_errors=True)
+            target = (WWW_PROPAL / name).resolve()
+            if target.parent == WWW_PROPAL.resolve() and target.is_dir() and not (WWW_PROPAL / name).is_symlink():
+                shutil.rmtree(target, ignore_errors=True)
             x["revoque"] = True
             x["revoque_le"] = _now()
             x["motif"] = reason
@@ -840,7 +849,8 @@ def launch_session(p, n, prompt):
     if not prompt:
         return 400, {"error": "prompt", "message": "Demande vide."}
     model = model_id(fam)
-    title = f"{p['client'][:40]} · étape {n} {dict((a, c) for a, _, c in STEPS).get(n, "")}"
+    label = dict((a, c) for a, _, c in STEPS).get(n, "")
+    title = f"{p['client'][:40]} · étape {n} {label}"
     r = subprocess.run(["maxxing", "sessions", "new", p["topic"], prompt, "--model", model, "--title", title, "--json"],
                        capture_output=True, text=True, timeout=25)
     if r.returncode != 0:
@@ -944,7 +954,7 @@ def handle(ctx, method, path, query, body):
                 mk = gen_dir(ws, p) / ".auto3"
                 if mk.exists():
                     return {"mode": "deja"}
-                mk.write_text(_now())
+                mk.write_text(str(_now()))
             return launch_session(p, n, (body or {}).get("prompt"))
         if rest == ["propal"] and method == "POST":
             err = create_propal(ws, p, (body or {}).get("heures", PROPAL_HOURS_DEFAULT))
