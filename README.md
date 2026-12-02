@@ -4,13 +4,13 @@
 
 **Version 1.1.1** (see [CHANGELOG.md](CHANGELOG.md)). The project keeps evolving: watch the releases.
 
-A page extension for [Harness Maxxing](https://harness-maxxing.com) that turns "make a website for this client" into a guided, 8-step pipeline. Each step starts a Claude session in the client's own topic, writes its result to a JSON file, and the page shows it so you can review, choose and validate before going on.
+A page extension for [Harness Maxxing](https://harness-maxxing.com) that turns "make a website for this client" into a guided, 9-step pipeline. Each step starts a Claude session in the client's own topic, writes its result to a JSON file, and the page shows it so you can review, choose and validate before going on.
 
 Demo video (39 s): [docs/demo-website-generator.mp4](docs/demo-website-generator.mp4)
 
 **Interface in French** (name shown in English in the sidebar).
 
-## The 8 steps
+## The 9 steps
 
 1. **Récupération (collect)**: logo, colours, fonts, pages, photos, videos, texts and contacts from the client's current site (skill `web-scraping`), or from files you drop in. Exclude what you don't want.
 2. **Cadrage (brief)**: structure, sections, tone and style, plus content and conversion (target, main call to action, contacts, legal pages, languages, formal or informal tone), proposed by Claude, validated by you.
@@ -19,7 +19,8 @@ Demo video (39 s): [docs/demo-website-generator.mp4](docs/demo-website-generator
 5. **Captures (screenshots)**: every section on desktop (1440 px) and phone (390 px), side by side, with a comment field per section (run on Haiku).
 6. **Finitions design (design polish)**: the `impeccable` skill audits the site (anything that looks "AI-made", typography, spacing, contrast), lists the fixes with before screenshots; you accept or refuse each one, then Claude applies only the accepted ones (Opus).
 7. **Contrôle qualité (quality check)**: Lighthouse (performance, accessibility, best practices, SEO), page weight, broken links, meta tags, contacts and legal pages, compliance with the brief; you accept or refuse each fix.
-8. **Mise en ligne (publish)**: a private, non-indexed work address, then the client's own domain. The page detects your setup (public address, domains, Cloudflare) and gives the exact DNS records; DNS is changed by you, by an agent you choose, or automatically through Cloudflare.
+8. **SEO et GEO (optional)**: audit of search (titles, meta, headings, canonical, sitemap, robots, JSON-LD, local SEO) and of AI-engine readability (`llms.txt`, AI crawlers allowed in `robots.txt`, text readable without JavaScript, direct answers); no ranking promise; you accept or refuse each fix, Claude applies only the accepted ones (Sonnet). Indexing stays off until the site is published on the client's domain.
+9. **Mise en ligne (publish)**: a private, non-indexed work address, then the client's own domain. The page detects your setup (public address, domains, Cloudflare) and gives the exact DNS records; DNS is changed by you, by an agent you choose, or automatically through Cloudflare.
 
 Also: **proposal links** for the client (frozen copy, `noindex`, expire after 48 h by default, revocable), file import up to 2 GB, thumbnails, one registry of all your client projects.
 
@@ -28,10 +29,12 @@ Also: **proposal links** for the client (frozen copy, `noindex`, expire after 48
 | Step | Skill / tool |
 |---|---|
 | 1 Collect | skill `web-scraping` (Scrapling, shipped with Harness) |
-| 3-4 Build & screenshots | skill [`scroll-craft`](https://github.com/nateherkai/scroll-craft) |
-| 5 AI visuals | Higgsfield MCP, skill `video-motion-design` (Remotion, shipped with Harness), skill `hyperframes` (optional) |
+| 3 Build, 5 screenshots | skill [`scroll-craft`](https://github.com/nateherkai/scroll-craft) |
+| 4 AI visuals | Higgsfield MCP, skill `video-motion-design` (Remotion, shipped with Harness), skill `hyperframes` (optional) |
 | 6 Design polish | skill [`impeccable`](https://github.com/pbakaus/impeccable) |
-| 7 Publish | skill `maxxing-infra` (shipped with Harness) |
+| 7 Quality check | Lighthouse |
+| 8 SEO & GEO | skill `seo-audit` (shipped with Harness), Lighthouse |
+| 9 Publish | skill `maxxing-infra` (shipped with Harness) |
 
 ![Steps](docs/01-projets.webp)
 
@@ -41,7 +44,7 @@ Also: **proposal links** for the client (frozen copy, `noindex`, expire after 48
 - The [`scroll-craft`](https://github.com/nateherkai/scroll-craft) skill installed (builds go to `<workspace>/scrollcraft/builds/`).
 - The [`impeccable`](https://github.com/pbakaus/impeccable) skill (instructions only are enough) in `<workspace>/projects/client-prospection/.claude/skills/impeccable` for step 6.
 - `ffmpeg` and ImageMagick (`convert`) for thumbnails.
-- [Lighthouse](https://github.com/GoogleChrome/lighthouse) (`npm i -g lighthouse`) and a Chromium for step 7.
+- [Lighthouse](https://github.com/GoogleChrome/lighthouse) (`npm i -g lighthouse`) and a Chromium for steps 7 and 8.
 - Optional: Higgsfield MCP, a `KIE_AI_API_KEY` key, Cloudflare connected in Infra.
 
 ## Install
@@ -59,7 +62,7 @@ then **Settings -> Pages -> Rescan**. Optional: a daily shell cron `python3 /roo
 `api.py` **runs inside the Harness server** with its rights. It:
 
 - creates the project `client-prospection` and one topic per client (`CLAUDE.md` from `templates/`, `memory.md`, `generateur/`);
-- starts sessions with `maxxing sessions new` (steps 1, 4, 7 on Sonnet and 5 on Haiku to save tokens, steps 3 and 6 on Opus);
+- starts sessions with `maxxing sessions new` (steps 1, 4, 7, 8 on Sonnet and 5 on Haiku to save tokens, steps 3 and 6 on Opus);
 - reads `maxxing status`, `maxxing infra list/status`, `maxxing mcp list`, `maxxing keys list` (key **names** only, to know which tools are available; never their values);
 - creates sites with `maxxing infra site add` (proposal links in `/var/www/propal/`, sites in `/var/www/`);
 - sends a DNS request to the agent you picked, with `maxxing agents send` (only if you choose that mode);
@@ -77,7 +80,7 @@ Each step starts a session in the client's topic, following the protocol of `tem
 
 ## Uninstall
 
-1. Turn off active proposal links from step 8 (or `maxxing infra site remove <slug>-propal-<code>`, then delete `/var/www/propal/<slug>-propal-<code>/`).
+1. Turn off active proposal links from step 9 (or `maxxing infra site remove <slug>-propal-<code>`, then delete `/var/www/propal/<slug>-propal-<code>/`).
 2. Remove the expiry cron if you added one (`maxxing cron list`, the one running `expire.py`).
 3. Delete `<workspace>/extensions/generateur-site/` (the page leaves the sidebar after a rescan).
 4. Optional: client topics (`projects/client-prospection/topics/<slug>/`), their sites `/var/www/gen-<slug>/` (`maxxing infra site remove gen-<slug>`) and the DNS records you created are your own data: delete them only if you no longer need them.

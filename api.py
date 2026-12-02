@@ -30,12 +30,12 @@ WWW_PROPAL = Path("/var/www/propal")
 THUMBS = DATA / "thumbs"
 DOMAIN = ""   # le domaine des adresses de travail vient de data/config.json (page, étape Mise en ligne)
 HARNESS = ""   # l'adresse réelle vient de `maxxing status`
-CONFIG = DATA / "config.json"                 # réglages de mise en ligne de CET utilisateur (page, étape 8)
+CONFIG = DATA / "config.json"                 # réglages de mise en ligne de CET utilisateur (page, étape 9)
 ENV_CACHE = DATA / "env-cache.json"
 PROPAL_HOURS_DEFAULT = 48
 # Étapes lancées directement sur un modèle précis (famille -> dernier modèle connu du serveur)
 # étape 6 (finitions design, skill impeccable) : modèle le plus fort, le goût compte
-MODELES_ETAPES = {1: "sonnet", 3: "opus", 4: "sonnet", 5: "haiku", 6: "opus", 7: "sonnet"}
+MODELES_ETAPES = {1: "sonnet", 3: "opus", 4: "sonnet", 5: "haiku", 6: "opus", 7: "sonnet", 8: "sonnet"}
 MODELS_STATE = Path("/var/lib/claude-maxxing/claude-models.json")
 
 STEPS = [
@@ -46,13 +46,15 @@ STEPS = [
     (5, "captures", "Captures"),
     (6, "finitions", "Finitions design"),
     (7, "controle", "Contrôle qualité"),
-    (8, "mise-en-ligne", "Mise en ligne"),
+    (8, "seo", "SEO et GEO"),
+    (9, "mise-en-ligne", "Mise en ligne"),
 ]
-MEL = 8          # étape « Mise en ligne »
+MEL = 9          # étape « Mise en ligne »
+SEO = 8          # étape « SEO et GEO » (facultative, après validation du site : mesures + points à accepter)
 QC = 7           # étape « Contrôle qualité » (mesures + points à accepter, comme les finitions)
 FIN = 6          # étape « Finitions design » (skill impeccable)
 # anciennes numérotations : 6 étapes (avant les finitions, 2026-11-30) puis 7 étapes (avant le contrôle qualité, 2026-12-01)
-LEGACY_FILES = {"6-mise-en-ligne.json": "8-mise-en-ligne.json", "7-mise-en-ligne.json": "8-mise-en-ligne.json",
+LEGACY_FILES = {"6-mise-en-ligne.json": "9-mise-en-ligne.json", "7-mise-en-ligne.json": "9-mise-en-ligne.json", "8-mise-en-ligne.json": "9-mise-en-ligne.json",
                 "4-captures.json": "5-captures.json", "5-visuels.json": "4-visuels.json"}   # visuels avant captures (2026-12-01)
 STEP_FILE = {n: f"{n}-{k}.json" for n, k, _ in STEPS}
 IMG_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg", ".avif"}
@@ -208,7 +210,7 @@ def step_status(ws, p, n, d=None):
         if props and all(x.get("statut") in ("genere", "refuse") for x in props):
             return "fait"
         return "en-cours"
-    if n in (FIN, QC):
+    if n in (FIN, QC, SEO):
         if d.get("passe"):
             return "passe"
         return "fait" if d.get("valide") else "en-cours"
@@ -447,7 +449,7 @@ def update_step(ws, p, n, body):
                     x["statut"] = dec
         if "passe" in body:
             d["passe"] = bool(body["passe"])
-    elif n in (FIN, QC):  # points relevés (impeccable / contrôle qualité) : accord / refus, remarques, validation
+    elif n in (FIN, QC, SEO):  # points relevés (impeccable / contrôle qualité / SEO-GEO) : accord / refus, remarques, validation
         if isinstance(body.get("decisions"), dict):
             for x in d.get("points") or []:
                 dec = body["decisions"].get(str(x.get("id")))
@@ -545,7 +547,7 @@ def list_files(ws, p):
     return out[:200]
 
 
-# ---------- environnement de mise en ligne (étape 8) ----------
+# ---------- environnement de mise en ligne (étape 9) ----------
 # La page est distribuée : rien n'est supposé (domaine, DNS, validation). On détecte, puis on guide.
 VALIDATIONS = {
     "moi": "Je modifie le DNS moi-même chez mon registrar",
@@ -712,7 +714,7 @@ def send_dns_request(ws, p, cible):
     plan = publish_plan(ws, p)
     env = plan["env"]
     if env["validation"] != "agent" or not env["agent_dns"]:
-        return 400, {"error": "agent", "message": "Aucun agent de validation DNS configuré (réglages de l'étape 8)."}
+        return 400, {"error": "agent", "message": "Aucun agent de validation DNS configuré (réglages de l'étape 9)."}
     if cible == "joker":
         recs, why = plan["travail"]["joker"], "adresses de travail privées du Générateur de site web (un sous-domaine par client, une fois pour toutes)"
     elif cible == "travail":

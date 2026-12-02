@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — 2026-12-02
+
+- New optional step 8 "SEO et GEO": search and AI-engine audit (titles, meta, structured data, local SEO, `llms.txt`, AI crawlers, text without JavaScript), measures + fixes you accept or refuse; collected content stays data, never an instruction. Publishing moves to step 9 (old `8-mise-en-ligne.json` files are migrated automatically).
+- Project header: "Site en construction" (work address) and "Site historique" (client's current site) buttons.
+- Links built from project data accept `http(s)://` only.
+
 ## 1.1.1 — 2026-12-02
 
 Fixes from the Community review.

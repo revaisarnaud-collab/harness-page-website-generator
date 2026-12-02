@@ -28,7 +28,7 @@ const CSS = `
 .gsw .phead{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .gsw .phead .mini{width:120px;aspect-ratio:16/10;border-radius:10px;overflow:hidden;background:var(--sunken);flex-shrink:0}
 .gsw .phead .mini img{width:100%;height:100%;object-fit:cover;object-position:top}
-.gsw .stepper{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+.gsw .stepper{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px}
 @media(max-width:900px){.gsw .stepper{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:560px){.gsw .stepper{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .gsw .mes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -181,7 +181,7 @@ const CSS = `
 .gsw .notes{display:flex;gap:18px;flex-wrap:wrap;font-size:14px}
 `;
 
-const NSTEPS = 8;
+const NSTEPS = 9;
 const STATUT = { "fait": ["Fait", "ui-success"], "passe": ["Sans objet", "ui-success"], "en-cours": ["En cours", "ui-warning"], "a-faire": ["À faire", "ui-outline"] };
 const ACTIONS = ["Réserver", "Appeler", "Demander un devis", "Écrire sur WhatsApp", "Venir sur place", "Acheter", "S'inscrire"];
 const CONTACTS = ["Téléphone cliquable", "E-mail", "Formulaire de contact", "WhatsApp", "Plan d'accès", "Horaires", "Réseaux sociaux"];
@@ -197,13 +197,15 @@ const STEP_INFO = {
   5: "Tu relis le site complet, section par section.",
   6: "Claude relit le design pour qu'il ne fasse pas « site généré par IA ».",
   7: "Mesures (vitesse, accessibilité, référencement, liens) et points à corriger avant de publier.",
-  8: "Adresse de travail, lien pour le client, puis mise en ligne.",
+  8: "Facultatif, quand le client est convaincu : référencement Google (SEO) et visibilité dans les réponses des IA (GEO).",
+  9: "Adresse de travail, lien pour le client, puis mise en ligne.",
 };
 
 function el(tag, attrs, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
+    if (k === "href" && !/^https?:\/\//i.test(String(v))) continue; // links from data: http(s) only (no javascript:)
     if (k === "on") for (const [e, f] of Object.entries(v)) n.addEventListener(e, f);
     else if (k === "class") n.className = v;
     else if (k === "style") n.style.cssText = v;
@@ -244,7 +246,8 @@ function prompts(p, n, extra) {
     5: `${head}\nFais les captures ordinateur (1440) et mobile (390) de chaque section du build.`,
     6: `${head}\nUtilise le skill impeccable (critique + audit) sur le build ${p.build_dir || ""}/site : relève tout ce qui fait « AI slop » ou générique (polices et dégradés par défaut, mises en page interchangeables, cartes et icônes en série, textes creux, animations gratuites, photos mal intégrées) et les défauts de finition (typographie, rythme, contrastes, téléphone, accessibilité, vitesse), en respectant le cadrage et la charte du client. Écris les points dans generateur/6-finitions.json avec captures « avant », SANS rien modifier dans le site.`,
     7: `${head}\nMesure le site ${p.build_dir || ""}/site (vitesse, accessibilité, référencement, poids, liens, contact, mentions légales), renseigne les mesures et liste 5 à 15 points concrets à corriger. Ne modifie pas le site.`,
-    8: `${head}`,
+    8: `${head}\nAudite le site ${p.build_dir || ""}/site pour le référencement (SEO) et la visibilité dans les moteurs IA (GEO) : renseigne les mesures et liste 5 à 15 points concrets. Ne modifie pas le site.`,
+    9: `${head}`,
   };
   return by[n] + (extra ? `\n${extra}` : "");
 }
@@ -421,7 +424,7 @@ export function mount(root, ctx) {
   function renderProject() {
     const p = S.p;
     const d = p.donnees || {};
-    const panels = { 1: panel1, 2: panel2, 3: panel3, 4: panelVisuels, 5: panelCaptures, 6: panel6, 7: panel7, 8: panel8 };
+    const panels = { 1: panel1, 2: panel2, 3: panel3, 4: panelVisuels, 5: panelCaptures, 6: panel6, 7: panel7, 8: panel8, 9: panel9 };
     const e = p.etapes[S.step - 1];
     saveInd = el("span", { class: "saved" });
     const menu = el("details", { class: "menu" }, el("summary", { title: "Plus" }, "⋯"),
@@ -437,7 +440,12 @@ export function mount(root, ctx) {
         p.apercu_data ? el("div", { class: "mini" }, el("img", { src: p.apercu_data, alt: "" })) : null,
         el("div", { class: "ui-stack", style: "gap:4px;flex:1;min-width:200px" },
           el("h1", { class: "ui-h1" }, p.client),
-          el("span", { class: "ui-muted ui-small" }, [p.type === "refonte" ? "Refonte" : "Création", p.secteur].filter(Boolean).join(" · ")))),
+          el("span", { class: "ui-muted ui-small" }, [p.type === "refonte" ? "Refonte" : "Création", p.secteur].filter(Boolean).join(" · "))),
+        el("div", { class: "ui-row", style: "gap:8px;flex-wrap:wrap" },
+          p.url_travail
+            ? el("a", { class: "ui-btn ui-secondary ui-sm", href: p.url_travail, target: "_blank", rel: "noopener" }, "Site en construction ↗")
+            : btn("Site en construction", () => goStep(9), { kind: "ui-ghost ui-sm", title: "Pas encore d'adresse de travail : à publier à l'étape 9" }),
+          p.url_actuelle ? el("a", { class: "ui-btn ui-outline ui-sm", href: p.url_actuelle, target: "_blank", rel: "noopener" }, "Site historique ↗") : null)),
       el("nav", { class: "stepper" }, p.etapes.map((s) => {
         const done = s.statut === "fait" || s.statut === "passe";
         return el("button", { class: `step ${s.n === S.step ? "on" : ""} ${done ? "done" : ""}`, type: "button", title: STATUT[s.statut][0], on: { click: () => goStep(s.n) } },
@@ -825,7 +833,7 @@ export function mount(root, ctx) {
     if (!S.capView || !groups[S.capView].length) S.capView = groups.desk.length ? "desk" : "mob";
     const nRem = (k) => groups[k].filter((x) => (rem[x.path] || "").trim()).length;
     const total = () => Object.values(rem).filter((v) => v && v.trim()).length + (gen.value.trim() ? 1 : 0);
-    const host = (() => { try { return new URL(((((p.donnees || {})["8"]) || {}).travail || {}).url || p.url_travail).host; } catch { return p.client; } })();
+    const host = (() => { try { return new URL(((((p.donnees || {})["9"]) || {}).travail || {}).url || p.url_travail).host; } catch { return p.client; } })();
     const note = (x) => {
       const t = el("textarea", { class: "ui-textarea", style: "min-height:48px", placeholder: "Une remarque ? (facultatif)", on: { input: () => { rem[x.path] = t.value; autosave(5, body); refreshTabs(); drawHead(); } } }, rem[x.path] || "");
       return t;
@@ -974,14 +982,14 @@ export function mount(root, ctx) {
     const drawHead = () => {
       const nUndec = count("propose"), nAcc = count("accepte");
       let h;
-      if (f.passe) h = todo({ tone: "ok", text: "Étape passée : pas de contrôle qualité", primary: nextBtn(7, "Mise en ligne →"), links: [linkBtn("Annuler", () => save(7, { passe: false }))] });
+      if (f.passe) h = todo({ tone: "ok", text: "Étape passée : pas de contrôle qualité", primary: nextBtn(7, "SEO et GEO →"), links: [linkBtn("Annuler", () => save(7, { passe: false }))] });
       else if (!f.statut && !okBuild) h = todo({ text: "Crée d'abord le site", primary: btn("Aller à la création", () => goStep(3), { kind: "ui-secondary" }), links: [skip] });
       else if (!f.statut) h = todo({ text: "Lance le contrôle qualité", sub: "Claude mesure la vitesse, l'accessibilité, le référencement et les liens, vérifie le contact et les mentions légales, puis liste ce qui reste à corriger. Rien n'est modifié sans ton accord.",
         primary: launchBtn(p, 7, "Lancer le contrôle"), links: [skip] });
       else if (f.statut === "controle_en_cours") h = todo({ tone: "wait", text: "Claude contrôle le site…", sub: "Reviens ici quand il a terminé.", primary: btn("Rafraîchir", reload, { kind: "ui-secondary" }) });
       else if (f.statut === "corrections_en_cours") h = todo({ tone: "wait", text: "Claude applique les corrections…", sub: "Puis il refait les mesures.", primary: btn("Rafraîchir", reload, { kind: "ui-secondary" }) });
       else if (f.statut === "erreur") h = todo({ text: "Le contrôle a échoué", sub: f.erreur, primary: launchBtn(p, 7, "Relancer") });
-      else if (f.valide) h = todo({ tone: "ok", text: "Contrôle validé", primary: nextBtn(7, "Mise en ligne →"), links: [remeasure] });
+      else if (f.valide) h = todo({ tone: "ok", text: "Contrôle validé", primary: nextBtn(7, "SEO et GEO →"), links: [remeasure] });
       else if (nUndec) h = todo({ text: `Accepte ou refuse ${nUndec > 1 ? `les ${nUndec} points` : "le point"}`, sub: nAcc ? `Déjà acceptés : ${nAcc}.` : "Les points importants sont en haut.",
         primary: nAcc ? btn(`Corriger (${nAcc})`, apply, { kind: "ui-secondary", icon: "sparkles" }) : null,
         links: [linkBtn("Tout accepter", () => { pts.forEach((x) => { if (dec[x.id] === "propose") dec[x.id] = "accepte"; }); quiet(7, { decisions: dec }); drawAll(); }, "check")] });
@@ -1026,11 +1034,80 @@ export function mount(root, ctx) {
     return wrap;
   }
 
-  // 8. Mise en ligne
-  function panel8(p, m, all) {
+  // 8. SEO et GEO : audit référencement (moteurs de recherche) et visibilité dans les réponses des IA, après validation du site
+  const CATEG_SEO = { titres: "Titres et descriptions", structure: "Structure", donnees: "Données structurées", technique: "Technique", local: "SEO local", ia: "Visibilité IA (GEO)", contenu: "Contenu", social: "Partage (Open Graph)", images: "Images", indexation: "Indexation" };
+  const SEO_FIX = "Mes choix sont enregistrés dans generateur/8-seo.json : applique UNIQUEMENT les points au statut accepte sur le build, passe chacun à corrige, nouvelle version du build, puis refais l'audit (copie les anciennes mesures dans mesures_avant) et la note après.";
+  function panel8(p, f, all) {
+    const wrap = el("div", { class: "panel" });
+    const pts = f.points || [];
+    const dec = Object.fromEntries(pts.map((x) => [x.id, x.statut || "propose"]));
+    const okBuild = (all["3"] || {}).statut === "termine";
+    const skip = linkBtn("Passer →", () => save(8, { passe: true }, "Étape passée", true));
+    const remeasure = launchBtn(p, 8, "Refaire l'audit", "Refais l'audit SEO / GEO sur la version actuelle du site : remplace les points non corrigés.", "ui-ghost ui-sm");
+    const headSlot = el("div", {});
+    const listSlot = el("div", {});
+    const count = (st) => pts.filter((x) => dec[x.id] === st).length;
+    const apply = async () => { await save(8, { decisions: dec }); launch(p, 8, SEO_FIX); };
+    const drawHead = () => {
+      const nUndec = count("propose"), nAcc = count("accepte");
+      let h;
+      if (f.passe) h = todo({ tone: "ok", text: "Étape passée : pas d'optimisation SEO / GEO", primary: nextBtn(8, "Mise en ligne →"), links: [linkBtn("Annuler", () => save(8, { passe: false }))] });
+      else if (!f.statut && !okBuild) h = todo({ text: "Crée d'abord le site", primary: btn("Aller à la création", () => goStep(3), { kind: "ui-secondary" }), links: [skip] });
+      else if (!f.statut) h = todo({ text: "Le client est convaincu ? Optimise le site pour Google et les IA", sub: "Claude vérifie titres, descriptions, structure, données structurées, sitemap, robots, SEO local et lisibilité pour les IA (ChatGPT, Gemini, Perplexity, Claude), puis liste les améliorations. Rien n'est modifié sans ton accord. Étape facultative : tu peux la passer.",
+        primary: launchBtn(p, 8, "Lancer l'audit SEO / GEO"), links: [skip] });
+      else if (f.statut === "audit_en_cours") h = todo({ tone: "wait", text: "Claude audite le site…", sub: "Reviens ici quand il a terminé.", primary: btn("Rafraîchir", reload, { kind: "ui-secondary" }) });
+      else if (f.statut === "corrections_en_cours") h = todo({ tone: "wait", text: "Claude applique les corrections…", sub: "Puis il refait l'audit.", primary: btn("Rafraîchir", reload, { kind: "ui-secondary" }) });
+      else if (f.statut === "erreur") h = todo({ text: "L'audit a échoué", sub: f.erreur, primary: launchBtn(p, 8, "Relancer") });
+      else if (f.valide) h = todo({ tone: "ok", text: "SEO / GEO validé", primary: nextBtn(8, "Mise en ligne →"), links: [remeasure] });
+      else if (nUndec) h = todo({ text: `Accepte ou refuse ${nUndec > 1 ? `les ${nUndec} points` : "le point"}`, sub: nAcc ? `Déjà acceptés : ${nAcc}.` : "Les points importants sont en haut.",
+        primary: nAcc ? btn(`Corriger (${nAcc})`, apply, { kind: "ui-secondary", icon: "sparkles" }) : null,
+        links: [linkBtn("Tout accepter", () => { pts.forEach((x) => { if (dec[x.id] === "propose") dec[x.id] = "accepte"; }); quiet(8, { decisions: dec }); drawAll(); }, "check")] });
+      else if (nAcc) h = todo({ text: `${nAcc} correction${nAcc > 1 ? "s" : ""} à appliquer`, sub: "Claude corrige le site puis refait l'audit.", primary: btn(`Corriger (${nAcc})`, apply, { icon: "sparkles" }), links: [remeasure] });
+      else h = todo({ text: pts.length ? "Aucune correction retenue" : "Rien à corriger", sub: pts.length ? "Tu as refusé tous les points : le site part tel quel." : null,
+        primary: btn("Valider le SEO / GEO →", () => save(8, { valide: true }, "SEO / GEO validé", true), { icon: "check" }), links: [remeasure] });
+      headSlot.replaceChildren(h);
+    };
+    const pcard = (x) => {
+      const g = GRAV[x.gravite] || GRAV.moyenne;
+      const done = x.statut === "corrige";
+      const st = done ? ["Corrigé", "ui-success"] : dec[x.id] === "accepte" ? ["Accepté", "ui-primary"] : dec[x.id] === "refuse" ? ["Refusé", "ui-outline"] : [g[0], g[1]];
+      const decide = (val) => { dec[x.id] = dec[x.id] === val ? "propose" : val; autosave(8, () => ({ decisions: dec }), 300); drawAll(); };
+      return el("div", { class: `ui-card vcard fpt ${dec[x.id] === "refuse" ? "dim" : ""}` },
+        el("div", { class: "ui-row" }, el("b", {}, x.zone || "Tout le site"), el("span", { class: "ui-spacer" }), el("span", { class: `ui-badge ${st[1]}` }, st[0])),
+        el("span", { class: "ui-small ui-muted" }, CATEG_SEO[x.categorie] || x.categorie || ""),
+        el("span", {}, x.constat || ""),
+        x.correction ? el("span", { class: "fx" }, el("b", {}, "Correction : "), x.correction) : null,
+        done ? null : el("div", { class: "ui-row" },
+          btn("Accepter", () => decide("accepte"), { kind: `ui-sm ${dec[x.id] === "accepte" ? "ui-success" : "ui-outline"}` }),
+          btn("Refuser", () => decide("refuse"), { kind: `ui-sm ${dec[x.id] === "refuse" ? "ui-secondary" : "ui-ghost"}` })));
+    };
+    const order = (x) => (x.statut === "corrige" ? 10 : dec[x.id] === "refuse" ? 5 : 0) + (GRAV[x.gravite] || GRAV.moyenne)[2];
+    const drawAll = () => {
+      drawHead();
+      listSlot.replaceChildren(pts.length ? el("div", { class: "vis" }, [...pts].sort((a, b) => order(a) - order(b)).map(pcard)) : "");
+    };
+    // mesures : une tuile par mesure (valeur, état, valeur d'avant si le site a été corrigé)
+    const avant = Object.fromEntries((f.mesures_avant || []).map((m) => [m.id, m]));
+    const tile = (m) => el("div", { class: `mt ${m.etat || ""}`, title: m.detail || "" },
+      el("span", { class: "ui-small ui-muted" }, m.libelle || m.id),
+      el("b", {}, `${m.valeur ?? "—"}${m.unite ? ` ${m.unite}` : ""}`),
+      avant[m.id] && avant[m.id].valeur !== m.valeur ? el("span", { class: "ui-small ui-muted" }, `avant : ${avant[m.id].valeur}${avant[m.id].unite ? ` ${avant[m.id].unite}` : ""}`) : null,
+      m.seuil ? el("span", { class: "ui-small ui-muted" }, `visé : ${m.seuil}`) : null);
+    const mes = f.mesures && f.mesures.length ? el("div", { class: "mes" }, f.mesures.map(tile)) : null;
+    const note = (f.note_avant != null || f.note_apres != null) ? el("div", { class: "notes" },
+      f.note_avant != null ? el("span", {}, "Note avant : ", el("b", {}, `${f.note_avant}/10`)) : null,
+      f.note_apres != null ? el("span", {}, "Note après : ", el("b", {}, `${f.note_apres}/10`)) : null) : null;
+    drawAll();
+    wrap.append(...[headSlot,
+      f.resume ? el("div", { class: "ui-callout ui-info ui-small" }, el("b", {}, "Avis de Claude : "), f.resume) : null, mes, note, listSlot].filter(Boolean));
+    return wrap;
+  }
+
+  // 9. Mise en ligne
+  function panel9(p, m, all) {
     const wrap = el("div", { class: "panel" }, el("div", { class: "ui-skeleton", style: "height:160px" }));
     const load = (refresh) => ctx.api(`projets/${p.slug}/mise-en-ligne${refresh ? "?refresh=1" : ""}`)
-      .then((plan) => { wrap.replaceChildren(...panel8body(p, m, all, plan, load).filter(Boolean)); if (refresh) toast("Vérifié", "ui-success"); })
+      .then((plan) => { wrap.replaceChildren(...panel9body(p, m, all, plan, load).filter(Boolean)); if (refresh) toast("Vérifié", "ui-success"); })
       .catch((e) => { fail(e); wrap.replaceChildren(el("div", { class: "ui-callout ui-error" }, "Impossible de lire l'environnement de mise en ligne.")); });
     load(false);
     return wrap;
@@ -1043,7 +1120,7 @@ export function mount(root, ctx) {
     el("tr", {}, el("th", {}, "Type"), el("th", {}, "Nom"), el("th", {}, "Valeur")),
     recs.map((r) => el("tr", {}, el("td", {}, r.type), el("td", {}, el("code", {}, r.nom)), el("td", {}, el("code", {}, r.valeur)))));
 
-  function panel8body(p, m, all, plan, load) {
+  function panel9body(p, m, all, plan, load) {
     const env = plan.env, T = plan.travail, P = plan.production;
     const agentNom = (path) => ((env.agents || []).find((a) => a.path === path) || {}).nom || path || "agent";
     const sentFor = (cible) => (plan.demandes || []).find((x) => x.cible === cible);
@@ -1077,7 +1154,7 @@ export function mount(root, ctx) {
     const tDns = T.mode === "sous-domaine" && !T.dns_ok;
     const tOk = T.en_ligne;
     const pubExtra = `Publie l'adresse de travail privée ${T.url_prevue} : copie du build dans /var/www/gen-${p.slug}/ rendue non indexable (robots.txt + meta noindex), puis la première fois : \`${T.commande}\`. Vérifie que l'adresse répond avant d'écrire travail.url.`;
-    const modeSel = el("select", { class: "ui-select ui-sm", on: { change: () => save(8, { travail_mode: modeSel.value }) } },
+    const modeSel = el("select", { class: "ui-select ui-sm", on: { change: () => save(9, { travail_mode: modeSel.value }) } },
       el("option", { value: "sous-domaine", selected: T.mode === "sous-domaine", disabled: !canSub }, canSub ? `${p.slug}.${env.domaine}` : "sous-domaine (aucun domaine)"),
       el("option", { value: "chemin", selected: T.mode === "chemin" }, `${env.harness_host}/gen-${p.slug}/ (sans DNS)`));
     const secTravail = [
@@ -1086,7 +1163,7 @@ export function mount(root, ctx) {
         env.validation === "agent" && env.agent_dns && !env.joker ? el("div", { class: "ui-row", style: "gap:8px" }, el("span", { class: "ui-small ui-muted" }, "Ou une fois pour tous les clients :"), askAgent("joker", "Demander le joker")) : null) : null,
       T.publie ? el("div", { class: "linkrow" }, icon("lock"), el("code", {}, T.url), el("span", { class: "ui-spacer" }),
         tOk ? el("a", { class: "ui-btn ui-sm ui-secondary", href: T.url, target: "_blank", rel: "noopener" }, icon("eye"), "Ouvrir") : el("span", { class: "ui-badge ui-warning" }, "pas encore joignable"),
-        launchBtn(p, 8, "Republier", pubExtra, "ui-sm ui-ghost")) : null];
+        launchBtn(p, 9, "Republier", pubExtra, "ui-sm ui-ghost")) : null];
 
     // ---- 2. lien de proposition ----
     const hours = el("select", { class: "ui-select ui-sm", style: "max-width:120px" }, [[48, "48 h"], [24, "24 h"], [72, "72 h"], [168, "7 jours"]].map(([h, l]) => el("option", { value: h }, l)));
@@ -1110,9 +1187,9 @@ export function mount(root, ctx) {
       propals.length > active.length ? el("span", { class: "ui-small ui-muted" }, `${propals.length - active.length} ancien${propals.length - active.length > 1 ? "s" : ""} lien${propals.length - active.length > 1 ? "s" : ""} expiré${propals.length - active.length > 1 ? "s" : ""} ou coupé${propals.length - active.length > 1 ? "s" : ""}`) : null];
 
     // ---- 3. production ----
-    const pdIn = el("input", { class: "ui-input", value: P.domaine || "", placeholder: "ex. client.mu", on: { change: () => save(8, { domaine: pdIn.value }) } });
+    const pdIn = el("input", { class: "ui-input", value: P.domaine || "", placeholder: "ex. client.mu", on: { change: () => save(9, { domaine: pdIn.value }) } });
     const WHO = { client: "Le client", moi: "Moi", agent: "Mon agent", cloudflare: "Cloudflare (auto)" };
-    const whoSel = el("select", { class: "ui-select", on: { change: () => save(8, { qui_dns: whoSel.value }) } }, Object.entries(WHO).map(([k, l]) =>
+    const whoSel = el("select", { class: "ui-select", on: { change: () => save(9, { qui_dns: whoSel.value }) } }, Object.entries(WHO).map(([k, l]) =>
       el("option", { value: k, selected: k === P.qui_dns, disabled: (k === "cloudflare" && !env.cloudflare) || (k === "agent" && !env.agent_dns) }, l)));
     const prodExtra = `Mets le site en PRODUCTION sur https://${P.domaine}/ (et www.${P.domaine}) : copie du build dans /var/www/${p.slug}/ SANS noindex (retirer robots.txt Disallow et la meta noindex ; ajouter sitemap.xml et robots.txt autorisant l'indexation, liens canoniques en https://${P.domaine}/), puis la première fois : \`${P.commande}\` et \`maxxing infra site add ${p.slug}-www --dir /var/www/${p.slug} --host www.${P.domaine} --project client-prospection\`. Écris production.prepare=true dans generateur/6-mise-en-ligne.json (en gardant les autres champs). Ne touche pas au DNS.`;
     const cur = (P.ips_actuelles || []).filter((x) => x !== env.ip);
@@ -1123,17 +1200,17 @@ export function mount(root, ctx) {
         el("label", { class: "ui-field", style: "min-width:170px" }, el("span", { class: "ui-label" }, "Qui modifie son DNS"), whoSel)),
       P.domaine ? [
         cur.length ? el("span", { class: "ui-small ui-muted" }, `Aujourd'hui ${P.domaine} affiche l'ancien site (${cur.join(", ")}) : il sera remplacé au changement de DNS.`) : null,
-        stepRow(P.prepare ? "ok" : "todo", "1. Préparer le site sur ce serveur", P.prepare ? null : el("div", { class: "ui-row" }, launchBtn(p, 8, "Préparer", prodExtra, "ui-sm"))),
+        stepRow(P.prepare ? "ok" : "todo", "1. Préparer le site sur ce serveur", P.prepare ? null : el("div", { class: "ui-row" }, launchBtn(p, 9, "Préparer", prodExtra, "ui-sm"))),
         stepRow(dnsOk ? "ok" : sentFor("production") ? "attente" : "todo", "2. Faire pointer le domaine ici", dnsOk ? null : [recTable(P.dns), dnsHowTo(P.qui_dns, P.dns, "production", P.domaine)]),
         stepRow(P.en_ligne ? "ok" : "todo", "3. HTTPS actif", P.en_ligne ? el("a", { class: "ui-link", href: `https://${P.domaine}/`, target: "_blank", rel: "noopener" }, `https://${P.domaine}/`) : el("span", { class: "ui-small ui-muted" }, dnsOk ? "Le certificat arrive dans quelques minutes." : "Après le DNS (quelques minutes à quelques heures)."))] : null];
 
     // ---- bandeau : la prochaine chose à faire ----
     let head;
     if (P.en_ligne) head = todo({ tone: "ok", text: `Le site est en ligne : ${P.domaine}`, primary: el("a", { class: "ui-btn", href: `https://${P.domaine}/`, target: "_blank", rel: "noopener" }, icon("globe"), "Ouvrir le site") });
-    else if (P.domaine && !P.prepare) head = todo({ text: "Prépare le site sur le serveur", sub: `Pour ${P.domaine}.`, primary: launchBtn(p, 8, "Préparer", prodExtra) });
+    else if (P.domaine && !P.prepare) head = todo({ text: "Prépare le site sur le serveur", sub: `Pour ${P.domaine}.`, primary: launchBtn(p, 9, "Préparer", prodExtra) });
     else if (P.domaine && !dnsOk) head = todo({ tone: sentFor("production") ? "wait" : "", text: `Fais pointer ${P.domaine} vers ce serveur`, sub: { client: "Envoie le message au client (section 3).", moi: "Chez ton registrar (section 3).", agent: "Ton agent s'en charge (section 3).", cloudflare: "Automatique." }[P.qui_dns], primary: btn("Revérifier", () => load(true), { kind: "ui-secondary", icon: "eye" }) });
     else if (P.domaine) head = todo({ tone: "wait", text: "Certificat HTTPS en cours", primary: btn("Revérifier", () => load(true), { kind: "ui-secondary", icon: "eye" }) });
-    else if (!T.publie) head = todo({ text: "Publie ton adresse de travail", sub: "Pour voir le site en conditions réelles, en privé.", primary: launchBtn(p, 8, "Publier", pubExtra) });
+    else if (!T.publie) head = todo({ text: "Publie ton adresse de travail", sub: "Pour voir le site en conditions réelles, en privé.", primary: launchBtn(p, 9, "Publier", pubExtra) });
     else if (!tOk) head = todo({ tone: "wait", text: "Adresse de travail pas encore joignable", sub: tDns ? "Le DNS n'est pas encore en place." : "Certificat en cours.", primary: btn("Revérifier", () => load(true), { kind: "ui-secondary", icon: "eye" }) });
     else if (!active.length) head = todo({ text: "Envoie le site au client", sub: "Crée un lien temporaire (48 h par défaut).", primary: btn("Créer le lien", createLink, { icon: "link" }) });
     else head = todo({ text: "Quand le client valide : mise en ligne sur son domaine", sub: "Renseigne son domaine dans la section 3.", primary: btn("Renseigner le domaine", () => { secs[2].open = true; pdIn.focus(); }, { kind: "ui-secondary" }) });
