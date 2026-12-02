@@ -821,10 +821,30 @@ def site_source(p):
     return None
 
 
+def _skip_links(d, names):
+    """Ignore pour copytree : les liens symboliques ne sont jamais copiés (ni suivis)."""
+    base = shutil.ignore_patterns("node_modules", ".git", "*.map")(d, names)
+    return set(base) | {n for n in names if os.path.islink(os.path.join(d, n))}
+
+
+def _drop_links(root):
+    """Retire tout lien symbolique restant sous root (sans jamais le suivre)."""
+    for cur, dirs, files in os.walk(root, followlinks=False):
+        for n in dirs + files:
+            q = os.path.join(cur, n)
+            if os.path.islink(q):
+                os.unlink(q)
+
+
 def noindex(root):
-    (root / "robots.txt").write_text("User-agent: *\nDisallow: /\n")
+    robots = root / "robots.txt"
+    if robots.is_symlink():
+        robots.unlink()
+    robots.write_text("User-agent: *\nDisallow: /\n")
     meta = '<meta name="robots" content="noindex, nofollow">'
     for h in root.rglob("*.html"):
+        if h.is_symlink():
+            continue
         try:
             t = h.read_text(errors="ignore")
         except Exception:
@@ -845,12 +865,18 @@ def create_propal(ws, p, hours):
     name = f"{p['slug'][:30]}-propal-{code}"
     dest = WWW_PROPAL / name
     WWW_PROPAL.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(src, dest, symlinks=True, ignore=shutil.ignore_patterns("node_modules", ".git", "*.map"))
+    # liens symboliques jamais copiés : un lien dans le build pourrait sinon publier ou réécrire un fichier du serveur
+    shutil.copytree(src, dest, symlinks=True, ignore=_skip_links)
+    _drop_links(dest)
     noindex(dest)
-    for root, dirs, files in os.walk(dest):
+    for root, dirs, files in os.walk(dest, followlinks=False):
+        if os.path.islink(root):
+            continue
         os.chmod(root, 0o755)
         for f in files:
-            os.chmod(os.path.join(root, f), 0o644)
+            q = os.path.join(root, f)
+            if not os.path.islink(q):
+                os.chmod(q, 0o644)
     r = subprocess.run(["maxxing", "infra", "site", "add", name, "--dir", str(dest), "--project", PROJECT],
                        capture_output=True, text=True, timeout=25)
     if r.returncode != 0:

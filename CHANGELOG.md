@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2 — 2026-12-02
+
+- Security: proposal links (`/var/www/propal/`) never copy symlinks from the build: they are skipped by the copy, any leftover is removed, and `chmod` / `noindex` never follow a link (a link could otherwise publish or rewrite a file elsewhere on the server).
+- README: proposal-link removal wording corrected.
+
 ## 1.3.1 — 2026-12-02
 
 - Demo video moved out of the repository: a light version (3.4 MB) is attached to the v1.3.1 GitHub release and linked from the README.

@@ -65,9 +65,9 @@ then **Settings -> Pages -> Rescan**. Optional: a daily shell cron `python3 /roo
 - creates **one agent per site** ("<First name> - Dev <client>") with `maxxing agents create` in the client's topic, with a **daily budget of 15 USD** (`AGENT_USD_PER_DAY` in `api.py`); you can name it, or a free first name is picked (the API accepts `"agent": false` to skip it); projects created before 1.3.0 get a "Créer l'agent du site" button instead;
 - runs the steps through that agent (`maxxing agents set <agent> model=…` then `maxxing agents run`), or, for a project without an agent, starts sessions with `maxxing sessions new` (steps 1, 4, 7, 8 on Sonnet and 5 on Haiku to save tokens, steps 3 and 6 on Opus);
 - reads `maxxing status`, `maxxing infra list/status`, `maxxing mcp list`, `maxxing keys list` (key **names** only, to know which tools are available; never their values);
-- creates sites with `maxxing infra site add` (proposal links in `/var/www/propal/`, sites in `/var/www/`);
+- creates sites with `maxxing infra site add` (proposal links in `/var/www/propal/`: a frozen copy of the build where symlinks are skipped, never copied or followed; sites in `/var/www/`);
 - sends a DNS request to the agent you picked, with `maxxing agents send` (only if you choose that mode);
-- removes proposal links with `maxxing infra site remove` (name and folder rebuilt from the project slug and a 12-hex code, never read as-is from a JSON file; folder checked to sit directly under `/var/www/propal/`, symlinks never followed);
+- removes proposal links with `maxxing infra site remove` (name and folder rebuilt from the project slug and a 12-hex code, never read as-is from a JSON file; folder checked to sit directly under `/var/www/propal/` and not to be a symlink);
 - makes DNS lookups and an HTTPS GET on your own sites to check they are online (HTTPS only; no other outside call);
 - runs `ffmpeg` / `convert` for thumbnails.
 
