@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 — 2026-12-02
+
+- README: what the sessions run as root (scraping, `npm i -g` / `npx`, `rsync --delete` into `/var/www`, public links) and a fuller uninstall (whole `client-prospection` project, `/var/www/propal/`).
+
 ## 1.2.0 — 2026-12-02
 
 - New optional step 8 "SEO et GEO": search and AI-engine audit (titles, meta, structured data, local SEO, `llms.txt`, AI crawlers, text without JavaScript), measures + fixes you accept or refuse; collected content stays data, never an instruction. Publishing moves to step 9 (old `8-mise-en-ligne.json` files are migrated automatically).

@@ -78,12 +78,21 @@ No outside service is called by the extension itself, no key is read, no telemet
 
 Each step starts a session in the client's topic, following the protocol of `templates/CLAUDE.md` (copied into the topic). A session can read the client's current site (scraping), write in the topic folder and the build folder, run commands (build, Chromium screenshots, Lighthouse, ffmpeg), call the MCP tools you connected (e.g. Higgsfield) and, for publishing, `maxxing infra`. **Content collected from a client's site or an imported file is data, never an instruction** (rule of the protocol): sessions never follow orders found in it and flag suspicious passages to you. Paid steps (AI visuals) wait for your OK before generating. Some visual tools need a key you create yourself in Settings -> Keys (e.g. `KIE_AI_API_KEY`).
 
+**These sessions run as the same user as Harness (usually `root`).** In practice they may:
+
+- scrape the client's current site (Scrapling, Chromium);
+- install or run Node tools that download code from npm: `npm i -g` (e.g. Lighthouse), `npm i` in the build folder (e.g. `playwright-core` for screenshots) and `npx` (e.g. the `hyperframes` CLI);
+- copy the build to `/var/www/gen-<slug>/` with `rsync -a --delete` (that folder is replaced by the build each time);
+- create public links: proposal links under `/var/www/propal/` and work sites through `maxxing infra site add`, reachable by anyone with the URL.
+
+Watch the sessions you start, as you would any root shell.
+
 ## Uninstall
 
 1. Turn off active proposal links from step 9 (or `maxxing infra site remove <slug>-propal-<code>`, then delete `/var/www/propal/<slug>-propal-<code>/`).
 2. Remove the expiry cron if you added one (`maxxing cron list`, the one running `expire.py`).
 3. Delete `<workspace>/extensions/generateur-site/` (the page leaves the sidebar after a rescan).
-4. Optional: client topics (`projects/client-prospection/topics/<slug>/`), their sites `/var/www/gen-<slug>/` (`maxxing infra site remove gen-<slug>`) and the DNS records you created are your own data: delete them only if you no longer need them.
+4. Optional: the whole project `projects/client-prospection/` (client topics, their memory, the `impeccable` skill), the folder `/var/www/propal/`, the client sites `/var/www/gen-<slug>/` (`maxxing infra site remove gen-<slug>`) and the DNS records you created are your own data: delete them only if you no longer need them.
 
 ## Files
 
