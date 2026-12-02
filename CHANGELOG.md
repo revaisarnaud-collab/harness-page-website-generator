@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 — 2026-12-02
+
+- One agent per site: creating a project also creates its agent "<First name> - Dev <client>" (`maxxing agents create`, 15 USD/day budget, `AGENT_USD_PER_DAY`), with an optional first name field; steps then run through that agent, set to the step's model before each run. New endpoint `POST projets/<slug>/agent` and a "Créer l'agent du site" button for older projects; the project header and menu open the agent's conversation.
+- Project cards: status badge "En ligne" / "En cours" / "Terminé" on a solid background.
+- Project edit: the current-site address is trimmed and must be `http(s)://` (`https://` added when missing).
+- README: what the agents do, how to remove them.
+
 ## 1.2.1 — 2026-12-02
 
 - README: what the sessions run as root (scraping, `npm i -g` / `npx`, `rsync --delete` into `/var/www`, public links) and a fuller uninstall (whole `client-prospection` project, `/var/www/propal/`).

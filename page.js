@@ -10,7 +10,10 @@ const CSS = `
 .gsw .thumb{aspect-ratio:16/10;background:var(--sunken);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
 .gsw .thumb img{width:100%;height:100%;object-fit:cover;object-position:top}
 .gsw .thumb .initial{font-size:42px;font-weight:700;color:var(--muted-foreground)}
-.gsw .thumb .live{position:absolute;top:10px;right:10px}
+.gsw .thumb .live{position:absolute;top:10px;right:10px;font-weight:700;border:1px solid transparent;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.gsw .thumb .live.ui-success{background:#14532d;color:#bbf7d0;border-color:#22c55e}
+.gsw .thumb .live.ui-warning{background:#78350f;color:#fde68a;border-color:#f59e0b}
+.gsw .thumb .live.ui-primary{background:#1e3a8a;color:#bfdbfe;border-color:#60a5fa}
 .gsw .pbody{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px}
 .gsw .pbody b{font-size:16px}
 .gsw .meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -317,6 +320,10 @@ export function mount(root, ctx) {
     const prompt = prompts(p, n, extra);
     try {
       const r = await ctx.api(`projets/${p.slug}/lancer`, { method: "POST", body: { etape: n, prompt } });
+      if (r && r.mode === "started" && r.agent) {
+        toast(`${(p.agent || {}).prenom || "L'agent"} s'en occupe`, "ui-success");
+        return ctx.navigate(r.url || `/sessions?path=${encodeURIComponent(r.path)}`);
+      }
       if (r && r.mode === "started" && r.session) {
         toast("Claude s'en occupe", "ui-success");
         return ctx.navigate(`/sessions?path=${encodeURIComponent(r.path)}&session=${encodeURIComponent(r.session)}`);
@@ -353,7 +360,8 @@ export function mount(root, ctx) {
     return el("button", { class: "pcard", type: "button", on: { click: () => openProject(p.slug) } },
       el("div", { class: "thumb" },
         p.apercu_data ? el("img", { src: p.apercu_data, alt: "" }) : el("span", { class: "initial" }, (p.client || "?")[0].toUpperCase()),
-        p.en_ligne ? el("span", { class: "ui-badge ui-success live" }, "En ligne") : null),
+        p.en_ligne ? el("span", { class: "ui-badge ui-success live" }, "En ligne")
+          : el("span", { class: `ui-badge ${p.etape_courante > NSTEPS ? "ui-primary" : "ui-warning"} live` }, p.etape_courante > NSTEPS ? "Terminé" : "En cours")),
       el("div", { class: "pbody" },
         el("b", {}, p.client),
         el("div", { class: "dots", title: p.etapes.map((e) => `${e.n}. ${e.titre} : ${STATUT[e.statut][0]}`).join("\n") },
@@ -387,16 +395,20 @@ export function mount(root, ctx) {
       el("label", { class: "ui-field" }, el("span", { class: "ui-label" }, "Type"), type),
       url,
       el("label", { class: "ui-field" }, el("span", { class: "ui-label" }, "Secteur (facultatif)"), el("input", { class: "ui-input", name: "secteur", placeholder: "Restaurant, villa, spa…" })),
+      el("label", { class: "ui-field" }, el("span", { class: "ui-label" }, "Prénom de l'agent (facultatif)"),
+        el("input", { class: "ui-input", name: "prenom", placeholder: "Choisi automatiquement si vide" }),
+        el("span", { class: "ui-small ui-muted" }, "Un agent « Prénom - Dev Nom du site » mène toutes les étapes de ce site.")),
       el("div", { class: "ui-row", style: "justify-content:flex-end" },
         el("button", { class: "ui-btn ui-ghost", type: "button", on: { click: () => ov.remove() } }, "Annuler"),
         el("button", { class: "ui-btn", type: "submit" }, "Créer")));
     const ov = el("div", { class: "overlay", on: { click: (e) => { if (e.target === ov) ov.remove(); } } }, form);
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const body = { client: form.client.value, type: form.type.value, url: form.url.value, secteur: form.secteur.value };
+      const body = { client: form.client.value, type: form.type.value, url: form.url.value, secteur: form.secteur.value, prenom: form.prenom.value };
       try {
         const p = await ctx.api("projets", { method: "POST", body });
         ov.remove();
+        if (p.agent_erreur) toast(`Agent non créé : ${p.agent_erreur}`, "ui-warning");
         openProject(p.slug, 1);
       } catch (err) { fail(err); }
     });
@@ -430,7 +442,7 @@ export function mount(root, ctx) {
     const menu = el("details", { class: "menu" }, el("summary", { title: "Plus" }, "⋯"),
       el("div", { class: "mlist" },
         el("button", { type: "button", on: { click: () => { menu.open = false; reload(); } } }, "Rafraîchir"),
-        el("button", { type: "button", on: { click: () => ctx.navigate(`/sessions?path=${encodeURIComponent(p.topic)}`) } }, "Conversations avec Claude"),
+        el("button", { type: "button", on: { click: () => ctx.navigate(p.agent ? p.agent.url : `/sessions?path=${encodeURIComponent(p.topic)}`) } }, p.agent ? "Conversation de l'agent" : "Conversations avec Claude"),
         p.url_actuelle ? el("a", { href: p.url_actuelle, target: "_blank", rel: "noopener" }, "Ouvrir le site actuel") : null));
     page.replaceChildren(
       el("div", { class: "ui-row" },
@@ -445,7 +457,11 @@ export function mount(root, ctx) {
           p.url_travail
             ? el("a", { class: "ui-btn ui-secondary ui-sm", href: p.url_travail, target: "_blank", rel: "noopener" }, "Site en construction ↗")
             : btn("Site en construction", () => goStep(9), { kind: "ui-ghost ui-sm", title: "Pas encore d'adresse de travail : à publier à l'étape 9" }),
-          p.url_actuelle ? el("a", { class: "ui-btn ui-outline ui-sm", href: p.url_actuelle, target: "_blank", rel: "noopener" }, "Site historique ↗") : null)),
+          p.url_actuelle ? el("a", { class: "ui-btn ui-outline ui-sm", href: p.url_actuelle, target: "_blank", rel: "noopener" }, "Site historique ↗") : null,
+          p.agent ? btn(p.agent.nom, () => ctx.navigate(p.agent.url), { kind: "ui-ghost ui-sm", icon: "sparkles", title: "Ouvrir la conversation de l'agent de ce site" })
+            : p.importe ? null : btn("Créer l'agent du site", async () => {
+              try { S.p = await ctx.api(`projets/${p.slug}/agent`, { method: "POST", body: {} }); toast("Agent créé", "ui-success"); renderProject(); } catch (e) { fail(e); }
+            }, { kind: "ui-secondary ui-sm", icon: "sparkles", title: "Un agent « Prénom - Dev Nom du site » mènera les étapes de ce site" }))),
       el("nav", { class: "stepper" }, p.etapes.map((s) => {
         const done = s.statut === "fait" || s.statut === "passe";
         return el("button", { class: `step ${s.n === S.step ? "on" : ""} ${done ? "done" : ""}`, type: "button", title: STATUT[s.statut][0], on: { click: () => goStep(s.n) } },
@@ -571,6 +587,7 @@ export function mount(root, ctx) {
   async function autoLaunch3(p) {
     try {
       const r = await ctx.api(`projets/${p.slug}/lancer`, { method: "POST", body: { etape: 3, auto: true, prompt: prompts(p, 3) } });
+      if (r && r.mode === "started" && r.agent) { toast("Création du site lancée (Opus)", "ui-success"); return ctx.navigate(r.url || `/sessions?path=${encodeURIComponent(r.path)}`); }
       if (r && r.mode === "started" && r.session) { toast("Création du site lancée (Opus)", "ui-success"); return ctx.navigate(`/sessions?path=${encodeURIComponent(r.path)}&session=${encodeURIComponent(r.session)}`); }
     } catch (e) { fail(e); }
     S.auto3[p.slug] = 2; // échec ou déjà lancé : le bouton manuel reste disponible

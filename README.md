@@ -2,7 +2,7 @@
 
 ![Website generator](docs/banner.webp)
 
-**Version 1.1.1** (see [CHANGELOG.md](CHANGELOG.md)). The project keeps evolving: watch the releases.
+**Version 1.3.0** (see [CHANGELOG.md](CHANGELOG.md)). The project keeps evolving: watch the releases.
 
 A page extension for [Harness Maxxing](https://harness-maxxing.com) that turns "make a website for this client" into a guided, 9-step pipeline. Each step starts a Claude session in the client's own topic, writes its result to a JSON file, and the page shows it so you can review, choose and validate before going on.
 
@@ -62,7 +62,8 @@ then **Settings -> Pages -> Rescan**. Optional: a daily shell cron `python3 /roo
 `api.py` **runs inside the Harness server** with its rights. It:
 
 - creates the project `client-prospection` and one topic per client (`CLAUDE.md` from `templates/`, `memory.md`, `generateur/`);
-- starts sessions with `maxxing sessions new` (steps 1, 4, 7, 8 on Sonnet and 5 on Haiku to save tokens, steps 3 and 6 on Opus);
+- creates **one agent per site** ("<First name> - Dev <client>") with `maxxing agents create` in the client's topic, with a **daily budget of 15 USD** (`AGENT_USD_PER_DAY` in `api.py`); you can name it, or a free first name is picked (the API accepts `"agent": false` to skip it); projects created before 1.3.0 get a "Créer l'agent du site" button instead;
+- runs the steps through that agent (`maxxing agents set <agent> model=…` then `maxxing agents run`), or, for a project without an agent, starts sessions with `maxxing sessions new` (steps 1, 4, 7, 8 on Sonnet and 5 on Haiku to save tokens, steps 3 and 6 on Opus);
 - reads `maxxing status`, `maxxing infra list/status`, `maxxing mcp list`, `maxxing keys list` (key **names** only, to know which tools are available; never their values);
 - creates sites with `maxxing infra site add` (proposal links in `/var/www/propal/`, sites in `/var/www/`);
 - sends a DNS request to the agent you picked, with `maxxing agents send` (only if you choose that mode);
@@ -90,9 +91,10 @@ Watch the sessions you start, as you would any root shell.
 ## Uninstall
 
 1. Turn off active proposal links from step 9 (or `maxxing infra site remove <slug>-propal-<code>`, then delete `/var/www/propal/<slug>-propal-<code>/`).
-2. Remove the expiry cron if you added one (`maxxing cron list`, the one running `expire.py`).
-3. Delete `<workspace>/extensions/generateur-site/` (the page leaves the sidebar after a rescan).
-4. Optional: the whole project `projects/client-prospection/` (client topics, their memory, the `impeccable` skill), the folder `/var/www/propal/`, the client sites `/var/www/gen-<slug>/` (`maxxing infra site remove gen-<slug>`) and the DNS records you created are your own data: delete them only if you no longer need them.
+2. Switch off or delete the site agents (Settings -> Features -> Agents, or `maxxing agents off <path>`).
+3. Remove the expiry cron if you added one (`maxxing cron list`, the one running `expire.py`).
+4. Delete `<workspace>/extensions/generateur-site/` (the page leaves the sidebar after a rescan).
+5. Optional: the whole project `projects/client-prospection/` (client topics, their memory, the `impeccable` skill), the folder `/var/www/propal/`, the client sites `/var/www/gen-<slug>/` (`maxxing infra site remove gen-<slug>`) and the DNS records you created are your own data: delete them only if you no longer need them.
 
 ## Files
 
