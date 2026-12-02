@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 — 2026-12-02
+
+- Demo video moved out of the repository: a light version (3.4 MB) is attached to the v1.3.1 GitHub release and linked from the README.
+
 ## 1.3.0 — 2026-12-02
 
 - One agent per site: creating a project also creates its agent "<First name> - Dev <client>" (`maxxing agents create`, 15 USD/day budget, `AGENT_USD_PER_DAY`), with an optional first name field; steps then run through that agent, set to the step's model before each run. New endpoint `POST projets/<slug>/agent` and a "Créer l'agent du site" button for older projects; the project header and menu open the agent's conversation.

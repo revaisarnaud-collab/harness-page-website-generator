@@ -6,7 +6,7 @@
 
 A page extension for [Harness Maxxing](https://harness-maxxing.com) that turns "make a website for this client" into a guided, 9-step pipeline. Each step starts a Claude session in the client's own topic, writes its result to a JSON file, and the page shows it so you can review, choose and validate before going on.
 
-Demo video (46 s): [docs/demo-website-generator.mp4](docs/demo-website-generator.mp4)
+Demo video (46 s, 3.4 MB): [demo-website-generator.mp4](https://github.com/revaisarnaud-collab/harness-page-website-generator/releases/download/v1.3.1/demo-website-generator.mp4) (asset of the v1.3.1 release)
 
 **Interface in French** (name shown in English in the sidebar).
 
